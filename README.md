@@ -27,10 +27,15 @@ npm run preview
 # Linter & Formatter ausführen
 npm run lint
 npm run format
+
+# Aktuellen Stand auf GitHub Pages veröffentlichen
+npm run deploy
 ```
 
 Zum Ausprobieren auf dem Handy im selben WLAN: `npm run dev -- --host` starten und die angezeigte
 Netzwerkadresse öffnen. Installation und Offline-Nutzung gehen nur über HTTPS oder `localhost`.
+
+Veröffentlicht wird der Branch `gh-pages` unter <https://tgbox.github.io/StockPot/>.
 
 ## Funktionen
 
