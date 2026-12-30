@@ -11,6 +11,7 @@ import {
   type Outcome,
 } from '../domain/food';
 import { artFor } from '../domain/foodArt';
+import { canOpen } from '../domain/opening';
 import { readyLabel, type CheckedRecipe } from '../domain/recipes';
 import type { ShoppingItem } from '../domain/shopping';
 import { FoodArt } from './FoodArt';
@@ -35,6 +36,7 @@ interface Props {
   onNavigate: (page: 'recipes' | 'shopping') => void;
   onEdit: (item: FoodItem) => void;
   onFinish: (item: FoodItem, outcome: Outcome) => void;
+  onOpen: (item: FoodItem) => void;
   onSettings: () => void;
 }
 
@@ -53,6 +55,7 @@ export function TodayPage({
   onNavigate,
   onEdit,
   onFinish,
+  onOpen,
   onSettings,
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -104,6 +107,15 @@ export function TodayPage({
                 </p>
               </div>
               <div className="actions">
+                {canOpen(selected) && (
+                  <button
+                    type="button"
+                    className="button secondary wide-action"
+                    onClick={() => onOpen(selected)}
+                  >
+                    Geöffnet
+                  </button>
+                )}
                 <button type="button" className="button" onClick={() => onFinish(selected, 'used')}>
                   Aufgebraucht
                 </button>

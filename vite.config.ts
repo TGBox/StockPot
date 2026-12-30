@@ -64,13 +64,13 @@ function reminderScript(): Plugin {
 }
 
 /**
- * Limits what the page may load and where it may send data, so the token for syncing can only
- * go to GitHub. Left out in development, where Vite needs inline scripts.
+ * Limits what the page may load and where it may send data: GitHub for syncing, and
+ * Open Food Facts for the names of scanned products. Left out in development, where Vite needs inline scripts.
  */
 function contentSecurityPolicy(): Plugin {
   const policy = [
     "default-src 'self'",
-    "connect-src 'self' https://api.github.com",
+    "connect-src 'self' https://api.github.com https://world.openfoodfacts.org",
     "font-src 'self' data:",
     "img-src 'self' blob: data:",
     "style-src 'self' 'unsafe-inline'",
@@ -106,7 +106,7 @@ export default defineConfig({
       includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
       workbox: {
         importScripts: ['push.js'],
-        globPatterns: ['**/*.{js,css,html,woff2,png,ico}'],
+        globPatterns: ['**/*.{js,css,html,woff2,png,ico,wasm}'],
         // About 5 MB, so it is only fetched with the first receipt and then kept for offline use.
         globIgnores: ['ocr/**'],
         runtimeCaching: [

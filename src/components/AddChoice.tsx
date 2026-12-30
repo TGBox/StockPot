@@ -1,11 +1,13 @@
+import { Icon } from './Icon';
 import { PhotoButton } from './PhotoButton';
 
 interface Props {
   onPhoto: (photo: File) => void;
+  onBarcode: () => void;
   onManual: () => void;
 }
 
-export function AddChoice({ onPhoto, onManual }: Props) {
+export function AddChoice({ onPhoto, onBarcode, onManual }: Props) {
   return (
     <div className="choices">
       <PhotoButton
@@ -19,12 +21,16 @@ export function AddChoice({ onPhoto, onManual }: Props) {
         className="secondary"
         onPhoto={onPhoto}
       />
+      <button type="button" className="button secondary" onClick={onBarcode}>
+        <Icon name="barcode" />
+        Barcode scannen
+      </button>
       <button type="button" className="button secondary" onClick={onManual}>
         Von Hand eintragen
       </button>
       <p className="muted">
-        Leg den Zettel glatt und gerade hin, sodass er das Bild fast ausfüllt. Das Foto bleibt auf
-        deinem Gerät.
+        Leg den Kassenzettel glatt und gerade hin, sodass er das Bild fast ausfüllt. Das Foto bleibt
+        auf deinem Gerät.
       </p>
     </div>
   );

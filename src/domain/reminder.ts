@@ -33,7 +33,10 @@ export function reminderFor(food: FoodItem[], today: IsoDate, leadDays: number):
     const when = days > 1 ? `in ${days} Tagen` : shortDaysLabel(days);
     return {
       title: `${item.name} läuft ${when} ab`,
-      body: [`${formatAmount(item)} im ${PLACE_LABELS[item.place]}`, ...lines].join('\n'),
+      body: [
+        `${formatAmount(item)} im ${PLACE_LABELS[item.place]}${item.opened ? ', geöffnet' : ''}`,
+        ...lines,
+      ].join('\n'),
     };
   }
   return {

@@ -7,6 +7,7 @@ import { ReadError, readReceipt } from '../src/ocr/readReceipt';
 import { createLocalKitchenStore } from '../src/storage/kitchenStore';
 import { createFakeGithub } from './fakeGithub';
 
+vi.mock('../src/barcode/readBarcode', () => ({ readBarcode: vi.fn() }));
 // Text recognition needs a real browser; these tests cover what happens around it.
 vi.mock('../src/ocr/readReceipt', async (original) => ({
   ...(await original<typeof import('../src/ocr/readReceipt')>()),
@@ -116,6 +117,56 @@ describe('App', () => {
     );
     await addFood('Milch');
     expect(screen.getByRole('alert').textContent).toMatch(/nicht speichern/);
+  });
+
+  it('opens one of several packages, corrects the day and undoes it', async () => {
+    start();
+    const user = await addFood('Milch', '1 Monat');
+    await user.click(button('Vorrat'));
+    await user.click(button('Mehr Milch'));
+    await user.click(button(/^Milch/));
+    await user.click(button('Geöffnet'));
+    expect(screen.getByText('Milch geöffnet, noch 3 Tage')).toBeDefined();
+    expect(screen.getAllByText('1 Stück')).toHaveLength(2);
+    await user.click(button(/^Milch.*geöffnet/));
+    await user.click(button('Doch nicht geöffnet'));
+    await user.click(button('Speichern'));
+    expect(screen.queryByText(/, geöffnet/)).toBeNull();
+    await user.click(button('Rückgängig'));
+    expect(screen.getByText('noch 3 Tage, geschätzt, geöffnet')).toBeDefined();
+  });
+
+  it('shows what was thrown away', async () => {
+    start();
+    const user = await addFood('Salat');
+    await user.click(button('Weggeworfen'));
+    await addFood('Milch');
+    await user.click(button('Aufgebraucht'));
+    await user.click(button('Vorrat'));
+    await user.click(button('Statistik'));
+    expect(screen.getByText('50 %')).toBeDefined();
+    expect(screen.getByText('1 von 1 weggeworfen')).toBeDefined();
+  });
+
+  it('adds an unknown product by its barcode and recognises it the next time', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}', { status: 404 })));
+    start();
+    const user = userEvent.setup();
+    const scan = async (code: string) => {
+      await user.click(button('Eintragen'));
+      await user.click(button('Barcode scannen'));
+      await user.type(screen.getByLabelText('Nummer unter dem Strichcode'), `${code}{Enter}`);
+    };
+    await scan('4006381333932');
+    expect(screen.getByRole('alert').textContent).toMatch(/stimmt nicht/);
+    await user.click(button('Schließen'));
+    await scan('4006381333931');
+    await user.type(await screen.findByLabelText('Lebensmittel'), 'Dorfkäse');
+    await user.click(button('1 Woche'));
+    await user.click(button('Speichern'));
+    await scan('4006381333931');
+    expect((await screen.findByLabelText<HTMLInputElement>('Lebensmittel')).value).toBe('Dorfkäse');
+    vi.unstubAllGlobals();
   });
 
   describe('recipes and shopping', () => {

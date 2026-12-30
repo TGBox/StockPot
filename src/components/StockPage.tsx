@@ -11,6 +11,7 @@ interface Props {
   onAdd: () => void;
   onEdit: (item: FoodItem) => void;
   onStep: (item: FoodItem, direction: 1 | -1) => void;
+  onWaste: () => void;
   onSettings: () => void;
 }
 
@@ -19,7 +20,7 @@ const FILTERS = [
   ...PLACES.map((id) => ({ id, name: PLACE_LABELS[id] })),
 ] as const;
 
-export function StockPage({ stock, today, onAdd, onEdit, onStep, onSettings }: Props) {
+export function StockPage({ stock, today, onAdd, onEdit, onStep, onWaste, onSettings }: Props) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Place | 'all'>('all');
   const hits = searchStock(stock, query);
@@ -31,6 +32,10 @@ export function StockPage({ stock, today, onAdd, onEdit, onStep, onSettings }: P
     <div className="content">
       <div className="page-head">
         <h1>Vorrat</h1>
+        <button type="button" className="chip with-icon" onClick={onWaste}>
+          <Icon name="chart" />
+          Statistik
+        </button>
         <button
           type="button"
           className="icon-button phone-only"
