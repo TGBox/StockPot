@@ -19,6 +19,7 @@ import { StockPage } from './components/StockPage';
 import { SyncPanel, syncSummary } from './components/SyncPanel';
 import { Toast } from './components/Toast';
 import { TodayPage } from './components/TodayPage';
+import { WeekSuggestion } from './components/WeekSuggestion';
 import { WastePanel } from './components/WastePanel';
 import type { Product } from './barcode/findProduct';
 import type { IsoDate } from './domain/dates';
@@ -32,6 +33,7 @@ import {
   type RecipeDraft,
 } from './domain/recipes';
 import { isStaple } from './domain/staples';
+import { leftoverOf } from './domain/leftovers';
 import { findGaps, toReceiptItems, type ShoppingItem } from './domain/shopping';
 import { useAppearance } from './hooks/useAppearance';
 import { useKitchen } from './hooks/useKitchen';
@@ -49,6 +51,8 @@ type OpenDialog =
   | { kind: 'staples' }
   | { kind: 'bought'; entries: ShoppingItem[] }
   | { kind: 'food'; item?: FoodItem }
+  | { kind: 'leftover' }
+  | { kind: 'week' }
   | { kind: 'recipe'; id: string }
   | { kind: 'cook'; recipe: CheckedRecipe }
   | { kind: 'recipeForm'; recipe?: Recipe; draft?: RecipeDraft }
@@ -60,6 +64,9 @@ type OpenDialog =
 
 const BOUGHT_INTRO =
   'Die Haltbarkeit ist geschätzt. Schau kurz drüber, bevor du alles in den Vorrat übernimmst.';
+
+const LEFTOVER_INTRO =
+  'Reste halten im Kühlschrank etwa 3 Tage. StockPot zeigt sie dir rechtzeitig unter „Heute“.';
 
 const IMPORT_INTRO =
   'Schau kurz drüber, ob Zutaten und Mengen stimmen. Danach kannst du das Rezept speichern.';
@@ -162,6 +169,8 @@ export default function App({ store }: { store: KitchenStore }) {
             onNavigate={setPage}
             onFinish={kitchen.finishFood}
             onOpen={(item) => kitchen.openFood(item, today)}
+            onFreeze={(item) => kitchen.freeze(item, today)}
+            onThaw={(item) => kitchen.thaw(item, today)}
           />
         )}
         {page === 'stock' && (
@@ -179,6 +188,7 @@ export default function App({ store }: { store: KitchenStore }) {
             meals={meals}
             cooked={cooked}
             gaps={weekGaps}
+            onSuggest={() => setDialog({ kind: 'week' })}
             onImport={() => setDialog({ kind: 'recipeImport' })}
             onNew={() => setDialog({ kind: 'recipeForm' })}
             onSamples={kitchen.addSamples}
@@ -206,6 +216,28 @@ export default function App({ store }: { store: KitchenStore }) {
             onBarcode={() => setDialog({ kind: 'barcode' })}
             onPhoto={(photo) => setDialog({ kind: 'receipt', photo })}
             onManual={() => setDialog({ kind: 'food' })}
+            onLeftover={() => setDialog({ kind: 'leftover' })}
+          />
+        </Dialog>
+      )}
+      {dialog?.kind === 'leftover' && (
+        <Dialog title="Reste vom Essen" onClose={close}>
+          <FoodForm
+            draft={leftoverOf('', 1, 'fridge', today)}
+            intro={LEFTOVER_INTRO}
+            today={today}
+            onSave={(draft) => closeIf(kitchen.saveFood(draft))}
+          />
+        </Dialog>
+      )}
+      {dialog?.kind === 'week' && (
+        <Dialog title="Vorschlag für deine Woche" onClose={close}>
+          <WeekSuggestion
+            recipes={kitchen.recipes}
+            stock={stock}
+            plan={kitchen.plan}
+            today={today}
+            onSave={(meals) => closeIf(kitchen.planMeals(meals))}
           />
         </Dialog>
       )}
@@ -287,6 +319,14 @@ export default function App({ store }: { store: KitchenStore }) {
               if (dialog.item) kitchen.openFood(dialog.item, today);
               close();
             }}
+            onFreeze={() => {
+              if (dialog.item) kitchen.freeze(dialog.item, today);
+              close();
+            }}
+            onThaw={() => {
+              if (dialog.item) kitchen.thaw(dialog.item, today);
+              close();
+            }}
           />
         </Dialog>
       )}
@@ -314,14 +354,15 @@ export default function App({ store }: { store: KitchenStore }) {
         <Dialog title={`${dialog.recipe.recipe.name} gekocht`} onClose={close}>
           <CookForm
             recipe={dialog.recipe}
-            onSave={(usages) => {
+            today={today}
+            onSave={(usages, leftover) => {
               const { recipe } = dialog.recipe;
               // The meal of today, or else the next one planned with this recipe.
               const date = weekFrom(today).find(
                 (day) => meals.get(day)?.recipe.id === recipe.id && !cooked.has(day),
               );
               const meal = kitchen.plan.find((planned) => planned.id === date);
-              return closeIf(kitchen.cook(recipe, usages, meal));
+              return closeIf(kitchen.cook(recipe, usages, meal, leftover));
             }}
           />
         </Dialog>

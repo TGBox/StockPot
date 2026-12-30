@@ -1,5 +1,6 @@
 import { addDays, type IsoDate } from '../domain/dates';
 import { UNITS, type FoodDraft, type FoodItem, type Unit } from '../domain/food';
+import { freezeFood, storeIn } from '../domain/freezing';
 import { shelfLifeOf } from '../domain/shelfLife';
 
 export interface Product {
@@ -39,7 +40,8 @@ export function toQuantity(amount: unknown, unit: unknown, label: unknown): Quan
 function toDraft(name: string, quantity: Quantity, today: IsoDate, hint = ''): FoodDraft {
   const own = shelfLifeOf(name);
   const { days, place } = own.known ? own : shelfLifeOf(`${name} ${hint}`);
-  return { name, ...quantity, place, bestBefore: addDays(today, days), estimated: true };
+  const draft = { name, ...quantity, bestBefore: addDays(today, days), estimated: true };
+  return storeIn(draft, place, today);
 }
 
 /** What the same barcode was saved as last time, with the name and place chosen back then. */
@@ -50,8 +52,12 @@ function findOwn(barcode: string, food: FoodItem[], today: IsoDate): FoodDraft |
     .at(0);
   if (!last?.scan) return undefined;
   const { amount, unit }: { amount: number; unit: Unit } = last.scan;
-  const place = last.opened?.sealed.place ?? last.place;
-  return { ...toDraft(last.name, { amount, unit }, today), place };
+  const place = last.frozen?.before?.place ?? last.opened?.sealed.place ?? last.place;
+  const draft = { ...toDraft(last.name, { amount, unit }, today), place };
+  const wasBoughtFrozen = last.frozen && !last.frozen.before;
+  return wasBoughtFrozen && !draft.frozen
+    ? storeIn(freezeFood(draft, today), 'freezer', today)
+    : draft;
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');

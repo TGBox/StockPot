@@ -200,14 +200,13 @@ main {
 .actions .button {
   flex: 1;
 }
-.actions:has(.wide-action) {
-  flex-wrap: wrap;
-}
-.actions .wide-action {
-  flex-basis: 100%;
+.stack {
+  display: grid;
+  gap: 12px;
 }
 .segments {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
   border-radius: calc(14px * var(--radius));
@@ -519,6 +518,22 @@ textarea {
   padding: 10px 12px;
   line-height: 1.4;
   resize: vertical;
+}
+
+.ideas li {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 2px solid var(--line);
+}
+.ideas label {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  font-weight: 700;
+}
+.ideas p {
+  padding-left: 64px;
 }
 
 /* Waste statistics */

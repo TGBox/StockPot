@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { SYNC_KEY } from '../src/hooks/useSync';
 import { ReadError, readReceipt } from '../src/ocr/readReceipt';
-import { createLocalKitchenStore } from '../src/storage/kitchenStore';
+import { createLocalKitchenStore, STORAGE_KEYS } from '../src/storage/kitchenStore';
 import { createFakeGithub } from './fakeGithub';
 
 vi.mock('../src/barcode/readBarcode', () => ({ readBarcode: vi.fn() }));
@@ -134,6 +134,74 @@ describe('App', () => {
     expect(screen.queryByText(/, geöffnet/)).toBeNull();
     await user.click(button('Rückgängig'));
     expect(screen.getByText('noch 3 Tage, geschätzt, geöffnet')).toBeDefined();
+  });
+
+  it('freezes food, thaws one of several and undoes it', async () => {
+    start();
+    const user = await addFood('Hackfleisch');
+    await user.click(button('Vorrat'));
+    await user.click(button('Mehr Hackfleisch'));
+    await user.click(button(/^Hackfleisch/));
+    await user.click(button('Einfrieren'));
+    expect(screen.getByRole('heading', { name: 'Gefrierfach' })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'Kühlschrank' })).toBeNull();
+    await user.click(button(/^Hackfleisch/));
+    await user.click(button('Auftauen'));
+    // Thawing on the same day takes the freezing back.
+    expect(screen.getByText('noch 3 Tage, geschätzt')).toBeDefined();
+    expect(screen.getAllByText('1 Stück')).toHaveLength(2);
+    await user.click(button('Rückgängig'));
+    expect(screen.queryByRole('heading', { name: 'Kühlschrank' })).toBeNull();
+    expect(screen.getByText('2 Stück')).toBeDefined();
+  });
+
+  it('asks for a date again when new food goes back from the freezer', async () => {
+    start();
+    const user = userEvent.setup();
+    await user.click(button('Eintragen'));
+    await user.click(button('Von Hand eintragen'));
+    await user.type(screen.getByLabelText('Lebensmittel'), 'Erbsen');
+    const date = screen.getByLabelText<HTMLInputElement>('Haltbar bis');
+    await user.click(button('Gefrierfach'));
+    expect(date.value).not.toBe('');
+    await user.click(button('Vorratsschrank'));
+    expect(date.value).toBe('');
+  });
+
+  it('keeps an exact price, follows the amount and takes a new one', async () => {
+    localStorage.setItem(
+      STORAGE_KEYS.food,
+      JSON.stringify([
+        {
+          id: '1',
+          name: 'Reis',
+          amount: 3,
+          unit: 'Packung',
+          place: 'pantry',
+          bestBefore: '2999-01-01',
+          estimated: false,
+          updatedAt: '2026-12-30T12:00:00.000Z',
+          price: { each: 1 / 3, unit: 'Packung' },
+        },
+      ]),
+    );
+    const store = createLocalKitchenStore(localStorage);
+    start();
+    const user = userEvent.setup();
+    const edit = async (label: string | RegExp, value: string) => {
+      await user.click(button('Vorrat'));
+      await user.click(button(/^Reis/));
+      const field = screen.getByLabelText(label);
+      await user.clear(field);
+      await user.type(field, value);
+    };
+    await edit('Menge', '6');
+    expect(screen.getByLabelText<HTMLInputElement>(/^Preis/).value).toBe('2.00');
+    await user.click(button('Speichern'));
+    expect(store.load().food[0].price).toEqual({ each: 1 / 3, unit: 'Packung' });
+    await edit(/^Preis/, '12');
+    await user.click(button('Speichern'));
+    expect(store.load().food[0].price).toEqual({ each: 2, unit: 'Packung' });
   });
 
   it('shows what was thrown away', async () => {
@@ -290,6 +358,42 @@ describe('App', () => {
       expect(button('Gekocht')).toBeDefined();
       await user.click(button('Vorrat'));
       expect(screen.getByText('6 Stück')).toBeDefined();
+    });
+
+    it('stores what is left after cooking as portions, not as an ingredient', async () => {
+      start();
+      await addFood('Blattspinat');
+      const user = await writeRecipe('Spinatsuppe', '200 g Spinat');
+      await user.click(button(/^Spinatsuppe/));
+      await user.click(button('Gekocht'));
+      await user.type(screen.getByLabelText(/^Reste/), '2');
+      await user.click(button('Austragen'));
+      expect(screen.getByText('Spinatsuppe gekocht, 2 Portionen übrig')).toBeDefined();
+      expect(button(/^Spinatsuppe.*0 von 1 Zutaten da/)).toBeDefined();
+      await user.click(button('Vorrat'));
+      expect(screen.getByText('2 Portionen')).toBeDefined();
+      expect(screen.getByText('noch 3 Tage, geschätzt')).toBeDefined();
+      await user.click(button('Rückgängig'));
+      expect(screen.queryByText(/Portionen/)).toBeNull();
+      expect(button(/^Blattspinat/)).toBeDefined();
+    });
+
+    it('fills the free days of the week and undoes it', async () => {
+      start();
+      await addFood('Blattspinat');
+      await writeRecipe('Nudelauflauf', '200 g Nudeln');
+      const user = await writeRecipe('Spinatsuppe', '200 g Spinat');
+      await user.click(button('Woche vorschlagen'));
+      expect(screen.getByLabelText<HTMLSelectElement>('Heute').selectedOptions[0].text).toBe(
+        'Spinatsuppe',
+      );
+      expect(screen.getByText(/^Verbraucht Blattspinat/)).toBeDefined();
+      const second = screen.getAllByRole('combobox')[1];
+      await user.selectOptions(second, '');
+      await user.click(button('1 Essen einplanen'));
+      expect(button('Heute: Spinatsuppe aus dem Plan nehmen')).toBeDefined();
+      await user.click(button('Rückgängig'));
+      expect(button('Woche vorschlagen')).toBeDefined();
     });
 
     it('puts staples on the list when they run out, and undoes both together', async () => {
@@ -454,6 +558,19 @@ describe('App', () => {
       expect(screen.queryByText(/Spülmittel/)).toBeNull();
       await user.click(button('Rückgängig'));
       expect(screen.getByText(/Dein Vorrat ist noch leer/)).toBeDefined();
+    });
+
+    it('remembers prices and shows what the waste cost', async () => {
+      vi.mocked(readReceipt).mockResolvedValue('MILCH 1,19\nJOGHURT 0,55 x 4 2,20');
+      start();
+      const user = await choosePhoto();
+      await user.click(await screen.findByRole('button', { name: '2 Lebensmittel übernehmen' }));
+      await user.click(button('Vorrat'));
+      await user.click(button('Weniger Joghurt'));
+      await user.click(button(/^Joghurt/));
+      await user.click(button('Weggeworfen'));
+      await user.click(button('Statistik'));
+      expect(screen.getByText('1,65 €')).toBeDefined();
     });
 
     it('does not save an item without an amount', async () => {

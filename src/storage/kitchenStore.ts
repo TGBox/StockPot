@@ -38,14 +38,23 @@ const isIngredient = (value: Fields) =>
   isText(value.name) && isOptional(value.amount, 'number') && isOptional(value.unit, 'string');
 const isDeletable = (value: Fields) => value.deleted === undefined || value.deleted === true;
 
+/** What applied before food was opened or frozen. */
+const isEarlier = (value: unknown): value is Fields =>
+  isRow(value) &&
+  isIsoDate(value.bestBefore) &&
+  typeof value.estimated === 'boolean' &&
+  PLACES.some((place) => place === value.place);
 const isOpened = (value: unknown) =>
+  value === undefined || (isRow(value) && isIsoDate(value.on) && isEarlier(value.sealed));
+const isFrozen = (value: unknown) =>
   value === undefined ||
   (isRow(value) &&
     isIsoDate(value.on) &&
-    isRow(value.sealed) &&
-    isIsoDate(value.sealed.bestBefore) &&
-    typeof value.sealed.estimated === 'boolean' &&
-    PLACES.some((place) => place === (value.sealed as Fields).place));
+    (value.before === undefined || (isEarlier(value.before) && isOpened(value.before.opened))));
+const isFlag = (value: unknown) => value === undefined || value === true;
+const isPrice = (value: unknown) =>
+  value === undefined ||
+  (isRow(value) && typeof value.each === 'number' && UNITS.some((unit) => unit === value.unit));
 const isScan = (value: unknown) =>
   value === undefined ||
   (isRow(value) &&
@@ -63,6 +72,10 @@ const CHECKS: Record<Table, (row: Fields) => boolean> = {
     typeof row.estimated === 'boolean' &&
     (row.outcome === undefined || row.outcome === 'used' || row.outcome === 'wasted') &&
     isOpened(row.opened) &&
+    isFrozen(row.frozen) &&
+    isFlag(row.thawed) &&
+    isFlag(row.leftover) &&
+    isPrice(row.price) &&
     isScan(row.scan) &&
     isDeletable(row),
   recipes: (row) =>

@@ -1,5 +1,5 @@
 import { addDays, type IsoDate } from './dates';
-import { expiryLabel, type FoodDraft, type Place, type Unit } from './food';
+import { expiryLabel, PACKAGES, takeOne, type FoodDraft, type Place } from './food';
 
 interface OpenedLife {
   /** `null` when opening the package does not make the food spoil sooner. */
@@ -60,8 +60,6 @@ const RULES: [RegExp, days: number | null][] = [
 /** Food without a package that could be opened. */
 const LOOSE =
   /\beier\b|\bei\b|kartoffel|zwiebel|knoblauch|kürbis|banane|avocado|mango|ananas|beere|pilze|champignon|gurke|tomate|zucchini|paprika|brokkoli|blumenkohl|aubergine|trauben|lauch|spargel|karotte|möhre|kohl|sellerie|radieschen|apfel|äpfel|zitrone|orange|mandarine|birne|kiwi|pfirsich|nektarine|pflaume|melone/;
-const PACKAGES: readonly Unit[] = ['Packung', 'Becher', 'Dose', 'Flasche', 'Glas'];
-const COUNTED: readonly Unit[] = [...PACKAGES, 'Stück'];
 
 const findRule = (name: string) => RULES.find(([pattern]) => pattern.test(name));
 
@@ -78,8 +76,8 @@ export function openedLifeOf({
   return { days: place === 'fridge' ? 3 : 7, chill: false, known: false };
 }
 
-export function canOpen({ name, unit, opened }: FoodDraft): boolean {
-  if (opened) return false;
+export function canOpen({ name, unit, opened, frozen, leftover }: FoodDraft): boolean {
+  if (opened || frozen || leftover) return false;
   const lower = name.toLocaleLowerCase('de');
   return PACKAGES.includes(unit) || !!findRule(lower) || !LOOSE.test(lower);
 }
@@ -101,9 +99,8 @@ export function openFood<T extends FoodDraft>(item: T, on: IsoDate): T {
 
 /** Takes one package out of an entry with several, so the others keep their date. */
 export function openOne<T extends FoodDraft>(item: T, on: IsoDate): { opened: T; rest?: T } {
-  if (!COUNTED.includes(item.unit) || item.amount <= 1) return { opened: openFood(item, on) };
-  const rest = Math.round((item.amount - 1) * 1000) / 1000;
-  return { opened: openFood({ ...item, amount: 1 }, on), rest: { ...item, amount: rest } };
+  const { one, rest } = takeOne(item);
+  return { opened: openFood(one, on), rest };
 }
 
 export function openedText(before: FoodDraft, after: FoodDraft, today: IsoDate): string {

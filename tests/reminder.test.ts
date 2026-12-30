@@ -24,6 +24,9 @@ describe('reminderFor', () => {
     expect(reminderFor([food('Milch', '2027-01-01')], TODAY, 2)?.title).toBe(
       'Milch läuft in 2 Tagen ab',
     );
+    expect(reminderFor([food('Hack', TODAY, { frozen: { on: TODAY } })], TODAY, 2)?.body).toBe(
+      '1 Packung im Gefrierfach',
+    );
   });
 
   it('lists several, the most urgent first, and mentions what has expired', () => {

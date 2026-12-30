@@ -1,5 +1,12 @@
 import { daysBetween, type IsoDate } from './dates';
-import { formatAmount, inStock, PLACE_LABELS, shortDaysLabel, type FoodItem } from './food';
+import {
+  formatAmount,
+  inStock,
+  shortDaysLabel,
+  STORAGE_LABELS,
+  storageOf,
+  type FoodItem,
+} from './food';
 
 export interface Message {
   title: string;
@@ -34,7 +41,7 @@ export function reminderFor(food: FoodItem[], today: IsoDate, leadDays: number):
     return {
       title: `${item.name} läuft ${when} ab`,
       body: [
-        `${formatAmount(item)} im ${PLACE_LABELS[item.place]}${item.opened ? ', geöffnet' : ''}`,
+        `${formatAmount(item)} im ${STORAGE_LABELS[storageOf(item)]}${item.opened ? ', geöffnet' : ''}`,
         ...lines,
       ].join('\n'),
     };

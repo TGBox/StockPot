@@ -1,5 +1,6 @@
 import { toIsoDate, type IsoDate } from './dates';
 import type { FoodItem } from './food';
+import { valueOf } from './prices';
 
 /** Finished food is forgotten after 180 days, see `mergeKitchen.ts`; a longer look back would lie. */
 export const PERIODS = [
@@ -18,11 +19,17 @@ export interface WastedFood {
   total: number;
   /** How many of the wasted ones had been opened. */
   opened: number;
+  /** What the wasted ones cost, as far as prices are known. */
+  lost: number;
 }
 
 export interface WasteStats {
   used: number;
   wasted: number;
+  /** What the wasted food cost, as far as prices are known. */
+  lost: number;
+  /** How many of the wasted entries have a price. */
+  priced: number;
   /** Most often wasted first. */
   foods: WastedFood[];
 }
@@ -33,20 +40,27 @@ export interface WasteStats {
  */
 export function wasteStats(food: FoodItem[], since: IsoDate): WasteStats {
   const foods = new Map<string, WastedFood>();
-  const stats = { used: 0, wasted: 0 };
+  const stats = { used: 0, wasted: 0, lost: 0, priced: 0 };
   const finished = food
     .filter((item) => item.outcome && !item.deleted && toIsoDate(new Date(item.updatedAt)) >= since)
     // The newest spelling of a name is shown.
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  for (const { name, outcome, opened } of finished) {
+  for (const item of finished) {
+    const { name, outcome, opened } = item;
     const key = name.trim().toLocaleLowerCase('de');
-    const entry = foods.get(key) ?? { name, wasted: 0, total: 0, opened: 0 };
+    const entry = foods.get(key) ?? { name, wasted: 0, total: 0, opened: 0, lost: 0 };
     foods.set(key, entry);
     entry.total++;
     if (outcome === 'wasted') {
       stats.wasted++;
       entry.wasted++;
       if (opened) entry.opened++;
+      const value = valueOf(item);
+      if (value !== undefined) {
+        stats.lost += value;
+        stats.priced++;
+        entry.lost += value;
+      }
     } else stats.used++;
   }
   return {

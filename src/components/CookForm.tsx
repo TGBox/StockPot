@@ -1,23 +1,34 @@
 import { useState } from 'react';
 import { planUsage, type Usage } from '../domain/cooking';
-import { formatAmount } from '../domain/food';
+import type { IsoDate } from '../domain/dates';
+import { formatAmount, STORAGE_LABELS, type FoodDraft, type Storage } from '../domain/food';
+import { leftoverOf } from '../domain/leftovers';
 import type { CheckedRecipe } from '../domain/recipes';
+import { Segments } from './Segments';
 
 interface Props {
   recipe: CheckedRecipe;
+  today: IsoDate;
   /** Returns false when the change could not be stored. */
-  onSave: (usages: Usage[]) => boolean;
+  onSave: (usages: Usage[], leftover?: FoodDraft) => boolean;
 }
+
+const LEFTOVER_PLACES = (['fridge', 'freezer'] as const).map((id) => ({
+  id,
+  name: STORAGE_LABELS[id],
+}));
 
 interface Row extends Omit<Usage, 'used'> {
   /** Kept as typed, so the field can be empty while someone edits it. */
   used: string;
 }
 
-export function CookForm({ recipe, onSave }: Props) {
+export function CookForm({ recipe, today, onSave }: Props) {
   const [rows, setRows] = useState<Row[]>(() =>
     planUsage(recipe).map((usage) => ({ ...usage, used: String(usage.used) })),
   );
+  const [portions, setPortions] = useState('');
+  const [storage, setStorage] = useState<Storage>('fridge');
   const [error, setError] = useState('');
 
   const change = (index: number, part: Partial<Row>) =>
@@ -32,7 +43,11 @@ export function CookForm({ recipe, onSave }: Props) {
         `Bei „${wrong.item.name}“ geht eine Menge von 0 bis ${formatAmount(wrong.item)}.`,
       );
     }
-    if (!onSave(rows.map((row) => ({ ...row, used: Number(row.used) })))) {
+    const left = Number(portions);
+    if (!(left >= 0)) return setError('Gib bei den Resten eine Zahl ab 0 ein.');
+    const usages = rows.map((row) => ({ ...row, used: Number(row.used) }));
+    const leftover = left > 0 ? leftoverOf(recipe.recipe.name, left, storage, today) : undefined;
+    if (!onSave(usages, leftover)) {
       setError(
         'Der Browser konnte nicht speichern. Gib Speicherplatz frei und versuch es noch einmal.',
       );
@@ -86,6 +101,37 @@ export function CookForm({ recipe, onSave }: Props) {
           );
         })}
       </ul>
+      <section className="stack">
+        <h3>Ist etwas übrig?</h3>
+        <div className="receipt-fields">
+          <label>
+            Reste
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              placeholder="0"
+              value={portions}
+              onChange={(event) => setPortions(event.target.value)}
+            />
+            Portionen
+          </label>
+        </div>
+        {Number(portions) > 0 && (
+          <>
+            <Segments
+              label="Ort der Reste"
+              options={LEFTOVER_PLACES}
+              value={storage === 'freezer' ? 'freezer' : 'fridge'}
+              onChange={setStorage}
+            />
+            <p className="muted">
+              Im Kühlschrank halten Reste etwa 3 Tage, im Gefrierfach etwa 3 Monate.
+            </p>
+          </>
+        )}
+      </section>
       <div className="sheet-foot">
         {error && (
           <p className="error" role="alert">

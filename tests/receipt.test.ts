@@ -149,6 +149,17 @@ Gesamt (brutto): 79,45 €`);
     ]);
   });
 
+  it('keeps the price of the whole line', () => {
+    const text =
+      'JOGHURT 0,55 x 4 2,20 B\nBROT 2,95 A\nBANANE 1,28 B\n0,644 kg x 1,99 EUR/kg\nBUTTER';
+    expect(parseReceipt(text).map(({ name, amount, price }) => [name, amount, price])).toEqual([
+      ['Joghurt', 4, 2.2],
+      ['Brot', 1, 2.95],
+      ['Banane', 0.644, 1.28],
+      ['Butter', 1, undefined],
+    ]);
+  });
+
   it('leaves out short words that were hardly readable', () => {
     const words = [
       ['8', 24],
@@ -197,6 +208,7 @@ describe('shelfLifeOf', () => {
     ['Schokobrötchen', 2, 'pantry'],
     ['Brezel m. Käse', 2, 'pantry'],
     ['Leberkäse', 7, 'fridge'],
+    ['TK Erbsen', 90, 'freezer'],
   ])('knows %s', (name, days, place) => {
     expect(shelfLifeOf(name)).toEqual({ days, place, known: true });
   });
