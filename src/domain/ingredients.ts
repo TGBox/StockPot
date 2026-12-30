@@ -170,7 +170,7 @@ const BASE_UNITS: Record<string, [base: string, factor: number]> = {
 };
 
 /** Amount in a unit that can be compared and added up. */
-function toBase(amount: number, unit: string): { amount: number; unit: string } {
+export function toBase(amount: number, unit: string): { amount: number; unit: string } {
   const [base, factor] = BASE_UNITS[unit] ?? [unit, 1];
   return { amount: amount * factor, unit: base };
 }

@@ -46,7 +46,8 @@ const CHECKS: Record<Table, (row: Fields) => boolean> = {
     PLACES.some((place) => place === row.place) &&
     isIsoDate(row.bestBefore) &&
     typeof row.estimated === 'boolean' &&
-    (row.outcome === undefined || row.outcome === 'used' || row.outcome === 'wasted'),
+    (row.outcome === undefined || row.outcome === 'used' || row.outcome === 'wasted') &&
+    isDeletable(row),
   recipes: (row) =>
     isText(row.name) &&
     typeof row.minutes === 'number' &&
@@ -55,7 +56,10 @@ const CHECKS: Record<Table, (row: Fields) => boolean> = {
     Array.isArray(row.ingredients) &&
     row.ingredients.every((entry) => isRow(entry) && isIngredient(entry)) &&
     isDeletable(row),
-  plan: (row) => isIsoDate(row.id) && (row.recipeId === null || isText(row.recipeId)),
+  plan: (row) =>
+    isIsoDate(row.id) &&
+    (row.recipeId === null || isText(row.recipeId)) &&
+    (row.cooked === undefined || row.cooked === true),
   shopping: (row) =>
     isIngredient(row) &&
     typeof row.checked === 'boolean' &&

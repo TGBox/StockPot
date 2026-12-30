@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { applyUsage, type Usage } from '../domain/cooking';
 import type { IsoDate } from '../domain/dates';
 import { stepAmount, type FoodDraft, type FoodItem, type Outcome } from '../domain/food';
 import type { PlannedMeal, Recipe, RecipeDraft } from '../domain/recipes';
@@ -10,8 +11,11 @@ import {
 } from '../domain/shopping';
 import type { Kitchen, KitchenStore, Table } from '../storage/kitchenStore';
 
-/** Rows of one table as they were before a change; `null` means a row did not exist. */
-type Before = { table: Table; id: string; row: Kitchen[Table][number] | null }[];
+/** Changed and new rows; the time of the change is added when they are stored. */
+type Changes = { [T in Table]?: Omit<Kitchen[T][number], 'updatedAt'>[] };
+type Row = { id: string; updatedAt: string };
+/** Rows as they were before a change; `null` means a row did not exist. */
+type Before = { table: Table; id: string; row: Row | null }[];
 
 export interface Notice {
   text: string;
@@ -28,8 +32,14 @@ function createId(): string {
   ).join('');
 }
 
-const stamp = () => new Date().toISOString();
-const create = () => ({ id: createId(), updatedAt: stamp() });
+const withId = <T extends object>(draft: T) => ({ ...draft, id: createId() });
+
+/** Always later than the last change, even when another device's clock is ahead. */
+function stampAfter(previous?: string): string {
+  const earliest = previous ? Date.parse(previous) + 1 : 0;
+  return new Date(Math.max(Date.now(), earliest)).toISOString();
+}
+
 const countFood = (count: number) => (count === 1 ? '1 Lebensmittel' : `${count} Lebensmittel`);
 
 /** Replaces rows with the same id and appends the others. */
@@ -51,62 +61,54 @@ export function useKitchen(store: KitchenStore) {
     [store],
   );
 
-  function write(tables: Partial<Kitchen>, message: Notice | null) {
+  /** Stores changed and new rows of any tables in one go. With a text, it can be undone. */
+  function commit(changes: Changes, text?: string) {
+    // Read again, because a sync or another tab may have stored something since the last render.
+    const current = store.load();
+    const before: Before = [];
+    const tables: Partial<Record<Table, Row[]>> = {};
+    for (const table of Object.keys(changes) as Table[]) {
+      const rows = new Map<string, Row>(current[table].map((row) => [row.id, row]));
+      const stamped = (changes[table] ?? []).map((change) => {
+        const row = rows.get(change.id) ?? null;
+        before.push({ table, id: change.id, row });
+        return { ...change, updatedAt: stampAfter(row?.updatedAt) };
+      });
+      tables[table] = merge(current[table] as Row[], stamped);
+    }
     try {
-      store.save(tables);
+      store.save(tables as Partial<Kitchen>);
     } catch {
       setNotice({ text: SAVE_FAILED });
       return false;
     }
-    setKitchen({ ...kitchen, ...tables });
-    setNotice(message);
+    setKitchen({ ...current, ...(tables as Partial<Kitchen>) });
+    setNotice(text ? { text, undo: before } : null);
     return true;
-  }
-
-  /** Stores changed and new rows of any tables in one go. With a text, it can be undone. */
-  function commit(changes: Partial<Kitchen>, text?: string) {
-    const tables: Partial<Kitchen> = {
-      ...(changes.food && { food: merge(kitchen.food, changes.food) }),
-      ...(changes.recipes && { recipes: merge(kitchen.recipes, changes.recipes) }),
-      ...(changes.plan && { plan: merge(kitchen.plan, changes.plan) }),
-      ...(changes.shopping && { shopping: merge(kitchen.shopping, changes.shopping) }),
-    };
-    const undo = (Object.keys(changes) as Table[]).flatMap((table) =>
-      (changes[table] ?? []).map(({ id }) => ({
-        table,
-        id,
-        row: kitchen[table].find((row) => row.id === id) ?? null,
-      })),
-    );
-    return write(tables, text ? { text, undo } : null);
   }
 
   function undo() {
     if (!notice?.undo) return;
-    const tables: Partial<Record<Table, unknown>> = {};
-    for (const table of new Set(notice.undo.map((change) => change.table))) {
-      const before = new Map(
-        notice.undo.filter((change) => change.table === table).map(({ id, row }) => [id, row]),
-      );
-      tables[table] = kitchen[table].flatMap((row) => {
-        const old = before.get(row.id);
-        if (old === undefined) return [row];
-        return old ? [{ ...old, updatedAt: stamp() }] : [];
-      });
+    const current = store.load();
+    const changes: Partial<Record<Table, object[]>> = {};
+    for (const { table, id, row } of notice.undo) {
+      // New rows are marked instead of removed, so that other devices drop them too.
+      const undone =
+        row ??
+        (table === 'plan'
+          ? { id, recipeId: null }
+          : { ...(current[table] as Row[]).find((other) => other.id === id), id, deleted: true });
+      (changes[table] ??= []).push(undone);
     }
-    write(tables as Partial<Kitchen>, null);
+    commit(changes as Changes);
   }
 
-  const removed = (item: ShoppingItem): ShoppingItem => ({
-    ...item,
-    deleted: true,
-    updatedAt: stamp(),
-  });
+  const removed = (item: ShoppingItem): ShoppingItem => ({ ...item, deleted: true });
 
   function saveFood(draft: FoodDraft, id?: string) {
     const before = kitchen.food.find((item) => item.id === id);
     return commit(
-      { food: [{ ...before, ...draft, ...create(), ...(id && { id }) }] },
+      { food: [{ ...withId(draft), ...before, ...draft }] },
       `${draft.name} gespeichert`,
     );
   }
@@ -127,7 +129,7 @@ export function useKitchen(store: KitchenStore) {
         : `${countFood(drafts.length)} gespeichert`;
     return commit(
       {
-        food: drafts.map((draft) => ({ ...draft, ...create() })),
+        food: drafts.map(withId),
         ...(done.size && { shopping: [...done].map(removed) }),
       },
       done.size ? `${saved}, ${done.size} von der Einkaufsliste gestrichen` : saved,
@@ -136,18 +138,18 @@ export function useKitchen(store: KitchenStore) {
 
   function finishFood(item: FoodItem, outcome: Outcome) {
     const verb = outcome === 'used' ? 'aufgebraucht' : 'weggeworfen';
-    return commit({ food: [{ ...item, outcome, updatedAt: stamp() }] }, `${item.name} ${verb}`);
+    return commit({ food: [{ ...item, outcome }] }, `${item.name} ${verb}`);
   }
 
   function stepFood(item: FoodItem, direction: 1 | -1) {
     const amount = stepAmount(item, direction);
     if (amount === 0) finishFood(item, 'used');
-    else commit({ food: [{ ...item, amount, updatedAt: stamp() }] });
+    else commit({ food: [{ ...item, amount }] });
   }
 
   function addRecipes(drafts: RecipeDraft[]) {
     return commit(
-      { recipes: drafts.map((draft) => ({ ...draft, ...create() })) },
+      { recipes: drafts.map(withId) },
       drafts.length === 1
         ? `${drafts[0].name} gespeichert`
         : `${drafts.length} Rezepte gespeichert`,
@@ -155,28 +157,38 @@ export function useKitchen(store: KitchenStore) {
   }
 
   function changeRecipe(recipe: Recipe) {
-    return commit({ recipes: [{ ...recipe, updatedAt: stamp() }] }, `${recipe.name} gespeichert`);
+    return commit({ recipes: [recipe] }, `${recipe.name} gespeichert`);
   }
 
   function deleteRecipe(recipe: Recipe) {
     const meals = kitchen.plan.filter((meal) => meal.recipeId === recipe.id);
     return commit(
       {
-        recipes: [{ ...recipe, deleted: true, updatedAt: stamp() }],
-        plan: meals.map((meal) => ({ ...meal, recipeId: null, updatedAt: stamp() })),
+        recipes: [{ ...recipe, deleted: true }],
+        plan: meals.map((meal) => ({ ...meal, recipeId: null })),
       },
       `${recipe.name} gelöscht`,
     );
   }
 
   function planMeal(date: IsoDate, recipe: Recipe | null) {
-    const meal: PlannedMeal = { id: date, recipeId: recipe?.id ?? null, updatedAt: stamp() };
-    return commit({ plan: [meal] }, recipe ? `${recipe.name} eingeplant` : 'Aus dem Plan genommen');
+    return commit(
+      { plan: [{ id: date, recipeId: recipe?.id ?? null }] },
+      recipe ? `${recipe.name} eingeplant` : 'Aus dem Plan genommen',
+    );
+  }
+
+  /** Takes what was used and thrown away out of the stock and ticks off the planned meal. */
+  function cook(recipe: Recipe, usages: Usage[], meal?: PlannedMeal) {
+    return commit(
+      { food: applyUsage(usages), ...(meal && { plan: [{ ...meal, cooked: true }] }) },
+      `${recipe.name} gekocht`,
+    );
   }
 
   function addShopping(drafts: ShoppingDraft[], text?: string) {
     return commit(
-      { shopping: drafts.map((draft) => ({ ...draft, ...create(), checked: false })) },
+      { shopping: drafts.map((draft) => ({ ...withId(draft), checked: false })) },
       text,
     );
   }
@@ -185,17 +197,14 @@ export function useKitchen(store: KitchenStore) {
     const count = add.length + raise.length;
     return commit(
       {
-        shopping: [
-          ...raise.map((item) => ({ ...item, updatedAt: stamp() })),
-          ...add.map((draft) => ({ ...draft, ...create(), checked: false })),
-        ],
+        shopping: [...raise, ...add.map((draft) => ({ ...withId(draft), checked: false }))],
       },
       count === 1 ? '1 Zutat auf der Einkaufsliste' : `${count} Zutaten auf der Einkaufsliste`,
     );
   }
 
   const checkShopping = (item: ShoppingItem, checked: boolean) =>
-    commit({ shopping: [{ ...item, checked, updatedAt: stamp() }] });
+    commit({ shopping: [{ ...item, checked }] });
 
   const removeShopping = (items: ShoppingItem[], text: string) =>
     commit({ shopping: items.map(removed) }, text);
@@ -213,6 +222,7 @@ export function useKitchen(store: KitchenStore) {
     changeRecipe,
     deleteRecipe,
     planMeal,
+    cook,
     addShopping,
     shopFor,
     checkShopping,
