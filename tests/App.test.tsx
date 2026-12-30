@@ -206,6 +206,37 @@ describe('App', () => {
       expect(planned()).not.toBeNull();
     });
 
+    it('takes cooked food and thrown away rests out of the stock, and undoes it', async () => {
+      start();
+      await addFood('Blattspinat');
+      await addFood('Eier');
+      const user = await writeRecipe('Omelett', '200 g Spinat{Enter}1 Ei');
+      await user.click(button(/^Omelett/));
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Heute' }));
+      await user.click(button('Schließen'));
+      await user.click(button('Vorrat'));
+      for (let i = 0; i < 5; i++) await user.click(button('Mehr Eier'));
+      await user.click(button('Heute'));
+      await user.click(button('Gekocht'));
+      await user.click(button('Eier: Rest weggeworfen'));
+      const used = screen.getByLabelText('Verbraucht von Eier in Stück');
+      await user.clear(used);
+      await user.type(used, '9');
+      await user.click(button('Austragen'));
+      expect(screen.getByRole('alert').textContent).toMatch(/0 bis 6 Stück/);
+      await user.clear(used);
+      await user.type(used, '2');
+      await user.click(button('Austragen'));
+      expect(screen.getByText('Omelett gekocht')).toBeDefined();
+      expect(screen.getByText('Schon gekocht')).toBeDefined();
+      expect(screen.queryByRole('button', { name: 'Gekocht' })).toBeNull();
+      expect(screen.getByText(/Dein Vorrat ist noch leer/)).toBeDefined();
+      await user.click(button('Rückgängig'));
+      expect(button('Gekocht')).toBeDefined();
+      await user.click(button('Vorrat'));
+      expect(screen.getByText('6 Stück')).toBeDefined();
+    });
+
     it('offers sample recipes to start with', async () => {
       start();
       const user = userEvent.setup();

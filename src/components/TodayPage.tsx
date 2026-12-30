@@ -22,11 +22,13 @@ interface Props {
   stock: FoodItem[];
   today: IsoDate;
   meal?: CheckedRecipe;
+  mealCooked: boolean;
   /** Recipes that use up food which expires soon. */
   suggestions: CheckedRecipe[];
   shopping: ShoppingItem[];
   onAdd: () => void;
   onRecipe: (recipe: CheckedRecipe) => void;
+  onCook: (recipe: CheckedRecipe) => void;
   onNavigate: (page: 'recipes' | 'shopping') => void;
   onEdit: (item: FoodItem) => void;
   onFinish: (item: FoodItem, outcome: Outcome) => void;
@@ -37,10 +39,12 @@ export function TodayPage({
   stock,
   today,
   meal,
+  mealCooked,
   suggestions,
   shopping,
   onAdd,
   onRecipe,
+  onCook,
   onNavigate,
   onEdit,
   onFinish,
@@ -125,7 +129,18 @@ export function TodayPage({
         <section>
           <h2>Heute geplant</h2>
           {meal ? (
-            <RecipeCard recipe={meal} detail={readyLabel(meal)} onOpen={onRecipe} />
+            <>
+              <RecipeCard
+                recipe={meal}
+                detail={mealCooked ? 'Schon gekocht' : readyLabel(meal)}
+                onOpen={onRecipe}
+              />
+              {!mealCooked && (
+                <button type="button" className="button start" onClick={() => onCook(meal)}>
+                  Gekocht
+                </button>
+              )}
+            </>
           ) : (
             <>
               <p className="muted">Für heute ist noch nichts geplant.</p>

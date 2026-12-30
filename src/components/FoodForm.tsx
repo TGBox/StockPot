@@ -51,6 +51,16 @@ export function FoodForm({ item, today, onSave, onFinish }: Props) {
 
   return (
     <form className="food-form" onSubmit={submit} noValidate>
+      {item && (
+        <div className="wide actions">
+          <button type="button" className="button secondary" onClick={() => onFinish('used')}>
+            Aufgebraucht
+          </button>
+          <button type="button" className="button secondary" onClick={() => onFinish('wasted')}>
+            Weggeworfen
+          </button>
+        </div>
+      )}
       <label className="wide">
         Lebensmittel
         <input
@@ -130,16 +140,6 @@ export function FoodForm({ item, today, onSave, onFinish }: Props) {
       <button type="submit" className="button wide">
         Speichern
       </button>
-      {item && (
-        <div className="wide actions">
-          <button type="button" className="button secondary" onClick={() => onFinish('used')}>
-            Aufgebraucht
-          </button>
-          <button type="button" className="button secondary" onClick={() => onFinish('wasted')}>
-            Weggeworfen
-          </button>
-        </div>
-      )}
     </form>
   );
 }

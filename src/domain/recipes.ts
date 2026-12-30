@@ -22,6 +22,8 @@ export interface PlannedMeal {
   id: IsoDate;
   /** `null` once the meal was taken off the plan. */
   recipeId: string | null;
+  /** A cooked meal stays in the week but needs no more shopping. */
+  cooked?: true;
   updatedAt: string;
 }
 

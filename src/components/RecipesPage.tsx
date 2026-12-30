@@ -9,6 +9,8 @@ interface Props {
   /** Sorted, the most useful first. */
   recipes: CheckedRecipe[];
   meals: Map<IsoDate, CheckedRecipe>;
+  /** Days whose meal was already cooked. */
+  cooked: Set<IsoDate>;
   /** What the planned meals still need. */
   gaps: ShoppingGaps;
   onNew: () => void;
@@ -54,6 +56,7 @@ export function RecipesPage(props: Props) {
                       <>
                         <button type="button" onClick={() => onRecipe(meal)}>
                           {meal.recipe.name}
+                          {props.cooked.has(date) && <span className="muted"> gekocht</span>}
                         </button>
                         <button
                           type="button"

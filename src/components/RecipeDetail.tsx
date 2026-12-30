@@ -16,6 +16,7 @@ interface Props {
   failure?: string;
   onShop: (gaps: ShoppingGaps) => void;
   onPlan: (date: IsoDate, planned: boolean) => void;
+  onCook: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -85,6 +86,9 @@ export function RecipeDetail(props: Props) {
         </div>
       </section>
       {recipe.steps && <p className="steps">{recipe.steps}</p>}
+      <button type="button" className="button" onClick={props.onCook}>
+        Gekocht
+      </button>
       <div className="actions">
         <button type="button" className="button secondary" onClick={props.onEdit}>
           Ändern

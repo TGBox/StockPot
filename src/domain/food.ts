@@ -39,6 +39,8 @@ export interface FoodItem extends FoodDraft {
   updatedAt: string;
   /** Set once the food is gone. The entry stays, so the change can reach other devices. */
   outcome?: Outcome;
+  /** Set when adding the food was undone. */
+  deleted?: true;
 }
 
 /** Food within this many days belongs on the "eat first" shelf. */
@@ -102,7 +104,7 @@ export function stepAmount(
 
 export function inStock(items: FoodItem[]): FoodItem[] {
   return items
-    .filter((item) => !item.outcome)
+    .filter((item) => !item.outcome && !item.deleted)
     .sort((a, b) => a.bestBefore.localeCompare(b.bestBefore) || a.name.localeCompare(b.name, 'de'));
 }
 

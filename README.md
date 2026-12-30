@@ -46,6 +46,7 @@ Veröffentlicht wird der Branch `gh-pages` unter <https://tgbox.github.io/StockP
   werden dafür einmalig etwa 5 MB geladen.
 - **Rezepte:** speichern, mit dem Vorrat abgleichen und für die nächsten sieben Tage einplanen. „Heute“
   schlägt Rezepte vor, die bald ablaufende Lebensmittel verbrauchen.
+- **Gekocht:** Verbrauchtes und weggeworfene Reste in einem Schritt aus dem Vorrat austragen.
 - **Einkauf:** fehlende Zutaten aus Rezepten sammeln, eigene Einträge ergänzen und Gekauftes in den
   Vorrat übernehmen.
 - **Aussehen:** sechs Themes, jeweils hell, dunkel oder passend zum Gerät.

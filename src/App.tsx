@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AddChoice } from './components/AddChoice';
 import { AppearancePicker } from './components/AppearancePicker';
+import { CookForm } from './components/CookForm';
 import { Dialog } from './components/Dialog';
 import { FoodForm } from './components/FoodForm';
 import { Navigation, type Page } from './components/Navigation';
@@ -35,6 +36,7 @@ type OpenDialog =
   | { kind: 'bought'; entries: ShoppingItem[] }
   | { kind: 'food'; item?: FoodItem }
   | { kind: 'recipe'; id: string }
+  | { kind: 'cook'; recipe: CheckedRecipe }
   | { kind: 'recipeForm'; recipe?: Recipe }
   | { kind: 'appearance' }
   | null;
@@ -72,15 +74,19 @@ export default function App({ store }: { store: KitchenStore }) {
       }),
     );
   }, [kitchen.plan, recipes, today]);
+  const cooked = useMemo(
+    () => new Set(kitchen.plan.filter((meal) => meal.cooked).map((meal) => meal.id)),
+    [kitchen.plan],
+  );
   const weekGaps = useMemo(
     () =>
       findGaps(
-        [...meals.values()].flatMap(({ recipe }) => recipe.ingredients),
+        [...meals].flatMap(([date, { recipe }]) => (cooked.has(date) ? [] : recipe.ingredients)),
         stock,
         shopping,
         'deinen Wochenplan',
       ),
-    [meals, stock, shopping],
+    [meals, cooked, stock, shopping],
   );
 
   const close = () => setDialog(null);
@@ -112,6 +118,8 @@ export default function App({ store }: { store: KitchenStore }) {
           <TodayPage
             {...pageProps}
             meal={meals.get(today)}
+            mealCooked={cooked.has(today)}
+            onCook={(recipe) => setDialog({ kind: 'cook', recipe })}
             suggestions={recipes
               .filter((recipe) => recipe.rescues.length > 0 && recipe !== meals.get(today))
               .slice(0, 3)}
@@ -127,6 +135,7 @@ export default function App({ store }: { store: KitchenStore }) {
             today={today}
             recipes={recipes}
             meals={meals}
+            cooked={cooked}
             gaps={weekGaps}
             onNew={() => setDialog({ kind: 'recipeForm' })}
             onSamples={() => kitchen.addRecipes(SAMPLE_RECIPES)}
@@ -204,10 +213,27 @@ export default function App({ store }: { store: KitchenStore }) {
             failure={kitchen.notice?.undo ? undefined : kitchen.notice?.text}
             onShop={kitchen.shopFor}
             onPlan={(date, planned) => kitchen.planMeal(date, planned ? openedRecipe.recipe : null)}
+            onCook={() => setDialog({ kind: 'cook', recipe: openedRecipe })}
             onEdit={() => setDialog({ kind: 'recipeForm', recipe: openedRecipe.recipe })}
             onDelete={() => {
               kitchen.deleteRecipe(openedRecipe.recipe);
               close();
+            }}
+          />
+        </Dialog>
+      )}
+      {dialog?.kind === 'cook' && (
+        <Dialog title={`${dialog.recipe.recipe.name} gekocht`} onClose={close}>
+          <CookForm
+            recipe={dialog.recipe}
+            onSave={(usages) => {
+              const { recipe } = dialog.recipe;
+              // The meal of today, or else the next one planned with this recipe.
+              const date = weekFrom(today).find(
+                (day) => meals.get(day)?.recipe.id === recipe.id && !cooked.has(day),
+              );
+              const meal = kitchen.plan.find((planned) => planned.id === date);
+              return closeIf(kitchen.cook(recipe, usages, meal));
             }}
           />
         </Dialog>
