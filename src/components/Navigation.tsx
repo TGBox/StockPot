@@ -6,10 +6,10 @@ interface Props {
   page: Page;
   onNavigate: (page: Page) => void;
   onAdd: () => void;
-  onAppearance: () => void;
+  onSettings: () => void;
 }
 
-export function Navigation({ page, onNavigate, onAdd, onAppearance }: Props) {
+export function Navigation({ page, onNavigate, onAdd, onSettings }: Props) {
   const link = (target: Page, name: string) => (
     <button
       type="button"
@@ -31,9 +31,9 @@ export function Navigation({ page, onNavigate, onAdd, onAppearance }: Props) {
       </button>
       {link('recipes', 'Rezepte')}
       {link('shopping', 'Einkauf')}
-      <button type="button" className="nav-appearance" onClick={onAppearance}>
-        <Icon name="palette" />
-        Aussehen
+      <button type="button" className="nav-settings" onClick={onSettings}>
+        <Icon name="settings" />
+        Einstellungen
       </button>
     </nav>
   );

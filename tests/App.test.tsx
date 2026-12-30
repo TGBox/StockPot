@@ -1,9 +1,11 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
+import { SYNC_KEY } from '../src/hooks/useSync';
 import { ReadError, readReceipt } from '../src/ocr/readReceipt';
 import { createLocalKitchenStore } from '../src/storage/kitchenStore';
+import { createFakeGithub } from './fakeGithub';
 
 // Text recognition needs a real browser; these tests cover what happens around it.
 vi.mock('../src/ocr/readReceipt', async (original) => ({
@@ -12,6 +14,8 @@ vi.mock('../src/ocr/readReceipt', async (original) => ({
 }));
 
 const start = () => render(<App store={createLocalKitchenStore(localStorage)} />);
+/** On phones it is at the top, on wide screens in the navigation; jsdom shows both. */
+const settings = () => screen.getAllByRole('button', { name: 'Einstellungen' })[0];
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
 async function addFood(name: string, estimate = '3 Tage') {
@@ -87,7 +91,7 @@ describe('App', () => {
   it('remembers the chosen theme', async () => {
     const { unmount } = start();
     const user = userEvent.setup();
-    await user.click(button('Aussehen'));
+    await user.click(settings());
     const dialog = within(screen.getByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: /Meersalz/ }));
     await user.click(dialog.getByRole('button', { name: 'Dunkel' }));
@@ -243,6 +247,71 @@ describe('App', () => {
       await user.click(button('Rezepte'));
       await user.click(button(/Beispielrezepte hinzufügen/));
       expect(button(/^Shakshuka/)).toBeDefined();
+    });
+  });
+
+  describe('sync', () => {
+    const github = createFakeGithub();
+    beforeEach(() => {
+      vi.stubGlobal('fetch', github.fetch);
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    async function connect(token: string) {
+      const user = userEvent.setup();
+      await user.type(screen.getByLabelText('Repo'), 'me/data');
+      await user.type(screen.getByLabelText('Zugangsschlüssel'), token);
+      await user.click(button('Verbinden'));
+      return user;
+    }
+    async function openSync() {
+      const user = userEvent.setup();
+      await user.click(settings());
+      await user.click(button(/^Geräte abgleichen/));
+    }
+
+    it('shares food with a second device, including a removal that was made there', async () => {
+      const phone = start();
+      await addFood('Milch');
+      await openSync();
+      await connect('ghp_everything');
+      expect(screen.getByRole('alert').textContent).toMatch(/alle deine Repos/);
+      const field = screen.getByLabelText('Zugangsschlüssel');
+      await userEvent.clear(field);
+      await userEvent.type(field, 'github_pat_ok');
+      await userEvent.click(button('Verbinden'));
+      expect(await screen.findByText(/Zuletzt abgeglichen/)).toBeDefined();
+      const phoneData = { ...localStorage } as Record<string, string>;
+      phone.unmount();
+      localStorage.clear();
+
+      const pc = start();
+      await openSync();
+      const user = await connect('github_pat_ok');
+      await screen.findByText(/Zuletzt abgeglichen/);
+      await user.click(button('Schließen'));
+      await user.click(button('Aufgebraucht'));
+      await waitFor(() => expect(github.file?.text).toContain('"outcome":"used"'), {
+        timeout: 4000,
+      });
+      pc.unmount();
+
+      localStorage.clear();
+      Object.entries(phoneData).forEach(([key, value]) => localStorage.setItem(key, value));
+      start();
+      expect(await screen.findByText(/Dein Vorrat ist noch leer/)).toBeDefined();
+    });
+
+    it('says on the first page when the token no longer works', async () => {
+      localStorage.setItem(SYNC_KEY, JSON.stringify({ repo: 'me/data', token: 'github_pat_old' }));
+      start();
+      expect((await screen.findByRole('alert')).textContent).toMatch(/abgelaufen/);
+      const user = userEvent.setup();
+      await user.click(button('Abgleich öffnen'));
+      await user.click(button('Trennen'));
+      expect(localStorage.getItem(SYNC_KEY)).toBeNull();
     });
   });
 

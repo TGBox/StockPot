@@ -167,7 +167,7 @@ main {
   clip-path: inset(50%);
 }
 .logo,
-.nav .nav-appearance {
+.nav .nav-settings {
   display: none;
 }
 
@@ -656,6 +656,21 @@ textarea {
   background: var(--bg);
 }
 
+/* Sync */
+.setup {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 22px;
+}
+.setup a {
+  color: var(--accent);
+  font-weight: 700;
+}
+.sync-problem {
+  grid-column: 1 / -1;
+}
+
 /* Theme picker */
 .themes {
   display: grid;
@@ -780,7 +795,7 @@ textarea {
     height: auto;
     clip-path: none;
   }
-  .nav .nav-appearance {
+  .nav .nav-settings {
     display: flex;
     margin-top: auto;
   }

@@ -21,6 +21,9 @@ import { RecipeCard } from './RecipeCard';
 interface Props {
   stock: FoodItem[];
   today: IsoDate;
+  /** Why syncing has stopped until someone helps. */
+  syncProblem?: string;
+  onSync: () => void;
   meal?: CheckedRecipe;
   mealCooked: boolean;
   /** Recipes that use up food which expires soon. */
@@ -32,12 +35,14 @@ interface Props {
   onNavigate: (page: 'recipes' | 'shopping') => void;
   onEdit: (item: FoodItem) => void;
   onFinish: (item: FoodItem, outcome: Outcome) => void;
-  onAppearance: () => void;
+  onSettings: () => void;
 }
 
 export function TodayPage({
   stock,
   today,
+  syncProblem,
+  onSync,
   meal,
   mealCooked,
   suggestions,
@@ -48,7 +53,7 @@ export function TodayPage({
   onNavigate,
   onEdit,
   onFinish,
-  onAppearance,
+  onSettings,
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { shelf, next } = splitByUrgency(stock, today);
@@ -62,10 +67,10 @@ export function TodayPage({
           <button
             type="button"
             className="icon-button phone-only"
-            aria-label="Aussehen ändern"
-            onClick={onAppearance}
+            aria-label="Einstellungen"
+            onClick={onSettings}
           >
-            <Icon name="palette" />
+            <Icon name="settings" />
           </button>
         </div>
         {selected ? (
@@ -126,6 +131,14 @@ export function TodayPage({
         )}
       </section>
       <div className="content today-sections">
+        {syncProblem && (
+          <section className="error sync-problem" role="alert">
+            <p>{syncProblem}</p>
+            <button type="button" className="button secondary start" onClick={onSync}>
+              Abgleich öffnen
+            </button>
+          </section>
+        )}
         <section>
           <h2>Heute geplant</h2>
           {meal ? (
