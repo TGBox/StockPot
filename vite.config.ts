@@ -44,6 +44,35 @@ function textRecognition(): Plugin {
   };
 }
 
+/**
+ * Limits what the page may load and where it may send data, so the token for syncing can only
+ * go to GitHub. Left out in development, where Vite needs inline scripts.
+ */
+function contentSecurityPolicy(): Plugin {
+  const policy = [
+    "default-src 'self'",
+    "connect-src 'self' https://api.github.com",
+    "font-src 'self' data:",
+    "img-src 'self' blob: data:",
+    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'none'",
+  ].join('; ');
+  return {
+    name: 'content-security-policy',
+    apply: 'build',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: policy },
+        injectTo: 'head-prepend',
+      },
+    ],
+  };
+}
+
 export default defineConfig({
   // Relative URLs so the build also works below a sub path.
   base: './',
@@ -51,6 +80,7 @@ export default defineConfig({
   plugins: [
     react(),
     textRecognition(),
+    contentSecurityPolicy(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png'],

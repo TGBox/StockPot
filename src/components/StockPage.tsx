@@ -11,7 +11,7 @@ interface Props {
   onAdd: () => void;
   onEdit: (item: FoodItem) => void;
   onStep: (item: FoodItem, direction: 1 | -1) => void;
-  onAppearance: () => void;
+  onSettings: () => void;
 }
 
 const FILTERS = [
@@ -19,7 +19,7 @@ const FILTERS = [
   ...PLACES.map((id) => ({ id, name: PLACE_LABELS[id] })),
 ] as const;
 
-export function StockPage({ stock, today, onAdd, onEdit, onStep, onAppearance }: Props) {
+export function StockPage({ stock, today, onAdd, onEdit, onStep, onSettings }: Props) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Place | 'all'>('all');
   const hits = searchStock(stock, query);
@@ -34,10 +34,10 @@ export function StockPage({ stock, today, onAdd, onEdit, onStep, onAppearance }:
         <button
           type="button"
           className="icon-button phone-only"
-          aria-label="Aussehen ändern"
-          onClick={onAppearance}
+          aria-label="Einstellungen"
+          onClick={onSettings}
         >
-          <Icon name="palette" />
+          <Icon name="settings" />
         </button>
       </div>
       {stock.length === 0 ? (

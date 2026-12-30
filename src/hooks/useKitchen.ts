@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { applyUsage, type Usage } from '../domain/cooking';
 import type { IsoDate } from '../domain/dates';
 import { stepAmount, type FoodDraft, type FoodItem, type Outcome } from '../domain/food';
-import type { PlannedMeal, Recipe, RecipeDraft } from '../domain/recipes';
+import { SAMPLE_RECIPES, type Recipe, type RecipeDraft, type PlannedMeal } from '../domain/recipes';
 import {
   boughtFrom,
   type ShoppingDraft,
@@ -55,6 +55,9 @@ function merge<Row extends { id: string }>(rows: Row[], changed: Row[]): Row[] {
 export function useKitchen(store: KitchenStore) {
   const [kitchen, setKitchen] = useState(() => store.load());
   const [notice, setNotice] = useState<Notice | null>(null);
+  /** Counts the changes made here. */
+  const [revision, setRevision] = useState(0);
+  const reload = useCallback(() => setKitchen(store.load()), [store]);
 
   useEffect(
     () => store.subscribe((changes) => setKitchen((current) => ({ ...current, ...changes }))),
@@ -84,6 +87,7 @@ export function useKitchen(store: KitchenStore) {
     }
     setKitchen({ ...current, ...(tables as Partial<Kitchen>) });
     setNotice(text ? { text, undo: before } : null);
+    setRevision((count) => count + 1);
     return true;
   }
 
@@ -147,13 +151,13 @@ export function useKitchen(store: KitchenStore) {
     else commit({ food: [{ ...item, amount }] });
   }
 
-  function addRecipes(drafts: RecipeDraft[]) {
-    return commit(
-      { recipes: drafts.map(withId) },
-      drafts.length === 1
-        ? `${drafts[0].name} gespeichert`
-        : `${drafts.length} Rezepte gespeichert`,
-    );
+  const addRecipe = (draft: RecipeDraft) =>
+    commit({ recipes: [withId(draft)] }, `${draft.name} gespeichert`);
+
+  /** The ids are fixed, so adding the samples on two devices does not double them. */
+  function addSamples() {
+    const recipes = SAMPLE_RECIPES.map((draft) => ({ ...draft, id: `sample ${draft.name}` }));
+    return commit({ recipes }, `${recipes.length} Rezepte gespeichert`);
   }
 
   function changeRecipe(recipe: Recipe) {
@@ -211,6 +215,8 @@ export function useKitchen(store: KitchenStore) {
 
   return {
     ...kitchen,
+    revision,
+    reload,
     notice,
     dismissNotice: () => setNotice(null),
     undo,
@@ -218,7 +224,8 @@ export function useKitchen(store: KitchenStore) {
     stockUp,
     finishFood,
     stepFood,
-    addRecipes,
+    addRecipe,
+    addSamples,
     changeRecipe,
     deleteRecipe,
     planMeal,

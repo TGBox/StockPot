@@ -52,8 +52,19 @@ Veröffentlicht wird der Branch `gh-pages` unter <https://tgbox.github.io/StockP
 - **Aussehen:** sechs Themes, jeweils hell, dunkel oder passend zum Gerät.
 - Als App installierbar und ohne Netz nutzbar.
 
-Die Daten liegen nur im Browser des jeweiligen Geräts. Es gibt noch keinen Abgleich zwischen Geräten,
-und wer die Browserdaten löscht, löscht auch den Vorrat.
+Ohne Abgleich liegen die Daten nur im Browser des jeweiligen Geräts, und wer die Browserdaten löscht,
+löscht auch den Vorrat.
+
+## Geräte abgleichen
+
+Unter „Einstellungen“ und „Geräte abgleichen“ lässt sich ein **privates** GitHub-Repo verbinden. Die App
+speichert dort die Datei `stockpot.json` und führt Änderungen Eintrag für Eintrag zusammen, die
+spätere Änderung gewinnt. Ohne Netz wird weiter lokal gespeichert und später abgeglichen.
+
+Nötig ist je Gerät ein Fine-grained Personal Access Token, der nur für dieses eine Repo gilt und
+„Contents: Read and write“ darf. Er liegt im `localStorage` des Browsers und geht nur an
+`api.github.com`. Andere Seiten unter derselben Adresse (`tgbox.github.io`) könnten ihn lesen,
+deshalb sollten dort nur eigene, vertrauenswürdige Seiten liegen.
 
 ## Projektstruktur
 
@@ -64,7 +75,8 @@ StockPot/
 │   ├── domain/       Regeln für Lebensmittel und Datum, ohne React
 │   ├── hooks/        Zustand der App
 │   ├── ocr/          Texterkennung für Kassenzettel
-│   ├── storage/      Speicherung, hier lässt sich später ein Abgleich ergänzen
+│   ├── storage/      Speicherung im Browser
+│   ├── sync/         Abgleich über GitHub
 │   ├── App.tsx
 │   ├── themes.css    Farben, Schriften und Ecken je Theme
 │   └── style.css

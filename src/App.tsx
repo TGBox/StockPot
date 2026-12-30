@@ -12,6 +12,7 @@ import { RecipeForm } from './components/RecipeForm';
 import { RecipesPage } from './components/RecipesPage';
 import { ShoppingPage } from './components/ShoppingPage';
 import { StockPage } from './components/StockPage';
+import { SyncPanel, syncSummary } from './components/SyncPanel';
 import { Toast } from './components/Toast';
 import { TodayPage } from './components/TodayPage';
 import type { IsoDate } from './domain/dates';
@@ -19,7 +20,6 @@ import { inStock, type FoodDraft, type FoodItem } from './domain/food';
 import {
   checkRecipe,
   rankRecipes,
-  SAMPLE_RECIPES,
   weekFrom,
   type CheckedRecipe,
   type Recipe,
@@ -27,6 +27,7 @@ import {
 import { findGaps, toReceiptItems, type ShoppingItem } from './domain/shopping';
 import { useAppearance } from './hooks/useAppearance';
 import { useKitchen } from './hooks/useKitchen';
+import { useSync } from './hooks/useSync';
 import { useToday } from './hooks/useToday';
 import type { KitchenStore } from './storage/kitchenStore';
 
@@ -38,7 +39,8 @@ type OpenDialog =
   | { kind: 'recipe'; id: string }
   | { kind: 'cook'; recipe: CheckedRecipe }
   | { kind: 'recipeForm'; recipe?: Recipe }
-  | { kind: 'appearance' }
+  | { kind: 'settings' }
+  | { kind: 'sync' }
   | null;
 
 const BOUGHT_INTRO =
@@ -50,6 +52,7 @@ export default function App({ store }: { store: KitchenStore }) {
   const kitchen = useKitchen(store);
   const today = useToday();
   const { appearance, dark, change } = useAppearance();
+  const { state: syncState, ...syncing } = useSync(store, kitchen.revision, kitchen.reload);
 
   const stock = useMemo(() => inStock(kitchen.food), [kitchen.food]);
   const recipes = useMemo(
@@ -100,7 +103,7 @@ export default function App({ store }: { store: KitchenStore }) {
     today,
     onAdd: () => setDialog({ kind: 'add' }),
     onEdit: (item: FoodItem) => setDialog({ kind: 'food', item }),
-    onAppearance: () => setDialog({ kind: 'appearance' }),
+    onSettings: () => setDialog({ kind: 'settings' }),
   };
   const openedRecipe =
     dialog?.kind === 'recipe' ? recipes.find(({ recipe }) => recipe.id === dialog.id) : undefined;
@@ -111,12 +114,14 @@ export default function App({ store }: { store: KitchenStore }) {
         page={page}
         onNavigate={setPage}
         onAdd={pageProps.onAdd}
-        onAppearance={pageProps.onAppearance}
+        onSettings={pageProps.onSettings}
       />
       <main key={page}>
         {page === 'today' && (
           <TodayPage
             {...pageProps}
+            syncProblem={syncState.needsHelp ? syncSummary(syncState) : undefined}
+            onSync={() => setDialog({ kind: 'sync' })}
             meal={meals.get(today)}
             mealCooked={cooked.has(today)}
             onCook={(recipe) => setDialog({ kind: 'cook', recipe })}
@@ -138,7 +143,7 @@ export default function App({ store }: { store: KitchenStore }) {
             cooked={cooked}
             gaps={weekGaps}
             onNew={() => setDialog({ kind: 'recipeForm' })}
-            onSamples={() => kitchen.addRecipes(SAMPLE_RECIPES)}
+            onSamples={kitchen.addSamples}
             onRecipe={openRecipe}
             onUnplan={(date) => kitchen.planMeal(date, null)}
             onShop={kitchen.shopFor}
@@ -246,14 +251,29 @@ export default function App({ store }: { store: KitchenStore }) {
               closeIf(
                 dialog.recipe
                   ? kitchen.changeRecipe({ ...dialog.recipe, ...draft })
-                  : kitchen.addRecipes([draft]),
+                  : kitchen.addRecipe(draft),
               )
             }
           />
         </Dialog>
       )}
-      {dialog?.kind === 'appearance' && (
-        <Dialog title="Aussehen" onClose={close}>
+      {dialog?.kind === 'sync' && (
+        <Dialog title="Geräte abgleichen" onClose={close}>
+          <SyncPanel
+            state={syncState}
+            onConnect={syncing.connect}
+            onSync={() => void syncing.sync()}
+            onDisconnect={syncing.disconnect}
+          />
+        </Dialog>
+      )}
+      {dialog?.kind === 'settings' && (
+        <Dialog title="Einstellungen" onClose={close}>
+          <button type="button" className="recipe-card" onClick={() => setDialog({ kind: 'sync' })}>
+            <b>Geräte abgleichen</b>
+            <span className="muted">{syncSummary(syncState)}</span>
+          </button>
+          <h3>Aussehen</h3>
           <AppearancePicker appearance={appearance} dark={dark} onChange={change} />
         </Dialog>
       )}

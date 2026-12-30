@@ -71,13 +71,24 @@ function isRow(value: unknown): value is Fields {
   return typeof value === 'object' && value !== null;
 }
 
-function parse<T extends Table>(table: T, raw: string | null): Kitchen[T] {
-  if (!raw) return [] as unknown as Kitchen[T];
-  const data: unknown = JSON.parse(raw);
+function checkRows<T extends Table>(table: T, data: unknown): Kitchen[T] {
   const isValid = (row: unknown) =>
     isRow(row) && isText(row.id) && isText(row.updatedAt) && CHECKS[table](row);
   if (!Array.isArray(data) || !data.every(isValid)) throw new Error(`Unexpected data in ${table}`);
   return data as Kitchen[T];
+}
+
+const parse = <T extends Table>(table: T, raw: string | null): Kitchen[T] =>
+  checkRows(table, raw ? JSON.parse(raw) : []);
+
+/** Checks data from elsewhere, such as a synced file. Throws when anything looks wrong. */
+export function parseKitchen(data: Record<string, unknown>): Kitchen {
+  return {
+    food: checkRows('food', data.food),
+    recipes: checkRows('recipes', data.recipes),
+    plan: checkRows('plan', data.plan),
+    shopping: checkRows('shopping', data.shopping),
+  };
 }
 
 export function createLocalKitchenStore(storage: Storage): KitchenStore {
