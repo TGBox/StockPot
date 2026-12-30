@@ -45,7 +45,7 @@ export async function readReceipt(
       }).then(resolve, reject);
     });
     signal.throwIfAborted();
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_COLUMN });
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
     const { data } = await worker.recognize(image, { rotateAuto: true }, { blocks: true });
     signal.throwIfAborted();
     return (data.blocks ?? [])
