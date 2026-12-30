@@ -1,0 +1,83 @@
+import { useState } from 'react';
+import type { IsoDate } from '../domain/dates';
+import { PLACE_LABELS, PLACES, searchStock, type FoodItem, type Place } from '../domain/food';
+import { FoodRow } from './FoodRow';
+import { Icon } from './Icon';
+import { Segments } from './Segments';
+
+interface Props {
+  stock: FoodItem[];
+  today: IsoDate;
+  onAdd: () => void;
+  onEdit: (item: FoodItem) => void;
+  onStep: (item: FoodItem, direction: 1 | -1) => void;
+  onAppearance: () => void;
+}
+
+const FILTERS = [
+  { id: 'all', name: 'Alle' },
+  ...PLACES.map((id) => ({ id, name: PLACE_LABELS[id] })),
+] as const;
+
+export function StockPage({ stock, today, onAdd, onEdit, onStep, onAppearance }: Props) {
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Place | 'all'>('all');
+  const hits = searchStock(stock, query);
+  const groups = PLACES.filter((place) => filter === 'all' || filter === place)
+    .map((place) => ({ place, items: hits.filter((item) => item.place === place) }))
+    .filter(({ items }) => items.length > 0);
+
+  return (
+    <div className="content">
+      <div className="page-head">
+        <h1>Vorrat</h1>
+        <button
+          type="button"
+          className="icon-button phone-only"
+          aria-label="Aussehen ändern"
+          onClick={onAppearance}
+        >
+          <Icon name="palette" />
+        </button>
+      </div>
+      {stock.length === 0 ? (
+        <>
+          <p>Dein Vorrat ist noch leer. Trag ein, was in Kühlschrank und Vorratsschrank liegt.</p>
+          <button type="button" className="button start" onClick={onAdd}>
+            Lebensmittel eintragen
+          </button>
+        </>
+      ) : (
+        <>
+          <input
+            type="search"
+            aria-label="Vorrat durchsuchen"
+            placeholder="Lebensmittel suchen"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <Segments label="Ort" options={FILTERS} value={filter} onChange={setFilter} />
+          <div className="groups">
+            {groups.map(({ place, items }) => (
+              <section key={place}>
+                <h2>{PLACE_LABELS[place]}</h2>
+                <ul className="food-list">
+                  {items.map((item) => (
+                    <FoodRow
+                      key={item.id}
+                      item={item}
+                      today={today}
+                      onEdit={onEdit}
+                      onStep={onStep}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+          {groups.length === 0 && <p role="status">Dazu ist nichts im Vorrat.</p>}
+        </>
+      )}
+    </div>
+  );
+}

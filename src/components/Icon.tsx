@@ -1,0 +1,19 @@
+const PATHS = {
+  today: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 7v5l3 2',
+  stock: 'M5 3h14v18H5zM5 10h14M9 6v1M9 13v3',
+  plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
+  close: 'M6 6l12 12M18 6L6 18',
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4zM8.5 13a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01',
+  palette:
+    'M12 3a9 9 0 1 0 0 18c2 0 2-1.5 1.5-2.5-.8-1.7.3-3 2-3H18a3 3 0 0 0 3-3C21 7 17 3 12 3zM7.5 11h.01M11 7.5h.01M15.5 8.5h.01',
+} as const;
+
+export function Icon({ name }: { name: keyof typeof PATHS }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}

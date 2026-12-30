@@ -1,0 +1,31 @@
+import { PhotoButton } from './PhotoButton';
+
+interface Props {
+  onPhoto: (photo: File) => void;
+  onManual: () => void;
+}
+
+export function AddChoice({ onPhoto, onManual }: Props) {
+  return (
+    <div className="choices">
+      <PhotoButton
+        camera
+        label="Kassenzettel fotografieren"
+        className="phone-only"
+        onPhoto={onPhoto}
+      />
+      <PhotoButton
+        label="Foto vom Kassenzettel auswählen"
+        className="secondary"
+        onPhoto={onPhoto}
+      />
+      <button type="button" className="button secondary" onClick={onManual}>
+        Von Hand eintragen
+      </button>
+      <p className="muted">
+        Leg den Zettel glatt und gerade hin, sodass er das Bild fast ausfüllt. Das Foto bleibt auf
+        deinem Gerät.
+      </p>
+    </div>
+  );
+}

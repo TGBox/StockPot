@@ -1,2 +1,69 @@
 # StockPot
+
 A Typescript app for keeping track of groceries in the pantry and the fridge.
+
+Modernes Web-Frontend mit **Vite**, **TypeScript** und **React 19**.
+
+## Schnellstart
+
+Voraussetzung: [Node.js](https://nodejs.org/) (Version >= 20)
+
+```bash
+# Abhängigkeiten installieren
+npm install
+
+# Lokalen Entwicklungsserver starten
+npm run dev
+
+# Tests mit Vitest ausführen
+npm run test
+
+# Produktions-Bundle bauen
+npm run build
+
+# Vorschau des Produktions-Builds
+npm run preview
+
+# Linter & Formatter ausführen
+npm run lint
+npm run format
+
+# Aktuellen Stand auf GitHub Pages veröffentlichen
+npm run deploy
+```
+
+Zum Ausprobieren auf dem Handy im selben WLAN: `npm run dev -- --host` starten und die angezeigte
+Netzwerkadresse öffnen. Installation und Offline-Nutzung gehen nur über HTTPS oder `localhost`.
+
+Veröffentlicht wird der Branch `gh-pages` unter <https://tgbox.github.io/StockPot/>.
+
+## Funktionen
+
+- **Heute:** zeigt, was zuerst gegessen werden sollte.
+- **Vorrat:** Lebensmittel eintragen, ändern, suchen und nach Ort filtern.
+- **Kassenzettel:** fotografieren, erkannte Lebensmittel prüfen und gesammelt übernehmen. Die
+  Texterkennung (Tesseract) läuft auf dem Gerät, das Foto wird nicht hochgeladen. Beim ersten Zettel
+  werden dafür einmalig etwa 5 MB geladen.
+- **Aussehen:** sechs Themes, jeweils hell, dunkel oder passend zum Gerät.
+- Als App installierbar und ohne Netz nutzbar.
+
+Die Daten liegen nur im Browser des jeweiligen Geräts. Es gibt noch keinen Abgleich zwischen Geräten,
+und wer die Browserdaten löscht, löscht auch den Vorrat.
+
+## Projektstruktur
+
+```
+StockPot/
+├── src/
+│   ├── components/   Oberfläche
+│   ├── domain/       Regeln für Lebensmittel und Datum, ohne React
+│   ├── hooks/        Zustand der App
+│   ├── ocr/          Texterkennung für Kassenzettel
+│   ├── storage/      Speicherung, hier lässt sich später ein Abgleich ergänzen
+│   ├── App.tsx
+│   ├── themes.css    Farben, Schriften und Ecken je Theme
+│   └── style.css
+├── tests/
+├── public/
+└── vite.config.ts
+```
