@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { Notice } from '../hooks/useFood';
+import type { Notice } from '../hooks/useKitchen';
 import { Icon } from './Icon';
 
 interface Props {

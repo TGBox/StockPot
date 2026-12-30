@@ -44,6 +44,10 @@ Veröffentlicht wird der Branch `gh-pages` unter <https://tgbox.github.io/StockP
 - **Kassenzettel:** fotografieren, erkannte Lebensmittel prüfen und gesammelt übernehmen. Die
   Texterkennung (Tesseract) läuft auf dem Gerät, das Foto wird nicht hochgeladen. Beim ersten Zettel
   werden dafür einmalig etwa 5 MB geladen.
+- **Rezepte:** speichern, mit dem Vorrat abgleichen und für die nächsten sieben Tage einplanen. „Heute“
+  schlägt Rezepte vor, die bald ablaufende Lebensmittel verbrauchen.
+- **Einkauf:** fehlende Zutaten aus Rezepten sammeln, eigene Einträge ergänzen und Gekauftes in den
+  Vorrat übernehmen.
 - **Aussehen:** sechs Themes, jeweils hell, dunkel oder passend zum Gerät.
 - Als App installierbar und ohne Netz nutzbar.
 

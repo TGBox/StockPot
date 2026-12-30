@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { ReadError, readReceipt } from '../src/ocr/readReceipt';
-import { createLocalFoodRepository } from '../src/storage/foodRepository';
+import { createLocalKitchenStore } from '../src/storage/kitchenStore';
 
 // Text recognition needs a real browser; these tests cover what happens around it.
 vi.mock('../src/ocr/readReceipt', async (original) => ({
@@ -11,7 +11,7 @@ vi.mock('../src/ocr/readReceipt', async (original) => ({
   readReceipt: vi.fn(),
 }));
 
-const start = () => render(<App repository={createLocalFoodRepository(localStorage)} />);
+const start = () => render(<App store={createLocalKitchenStore(localStorage)} />);
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
 async function addFood(name: string, estimate = '3 Tage') {
@@ -101,8 +101,8 @@ describe('App', () => {
   it('says so when the browser cannot store the entry', async () => {
     render(
       <App
-        repository={{
-          load: () => [],
+        store={{
+          load: () => ({ food: [], recipes: [], plan: [], shopping: [] }),
           save: () => {
             throw new Error('full');
           },
@@ -112,6 +112,107 @@ describe('App', () => {
     );
     await addFood('Milch');
     expect(screen.getByRole('alert').textContent).toMatch(/nicht speichern/);
+  });
+
+  describe('recipes and shopping', () => {
+    async function writeRecipe(name: string, ingredients: string) {
+      const user = userEvent.setup();
+      await user.click(button('Rezepte'));
+      await user.click(button('Neues Rezept'));
+      await user.type(screen.getByLabelText('Name'), name);
+      await user.type(screen.getByLabelText(/^Zutaten/), ingredients);
+      await user.click(button('Rezept speichern'));
+      return user;
+    }
+    const names = () =>
+      screen.queryAllByRole('checkbox').map((box) => box.closest('label')?.textContent);
+
+    it('puts what a recipe lacks on the list once and plans it for today', async () => {
+      start();
+      await addFood('Bio Milch 3,8%');
+      const user = await writeRecipe(
+        'Pfannkuchen',
+        '300 ml Milch{Enter}2 Eier{Enter}200 g Mehl{Enter}Salz',
+      );
+      await user.click(button(/^Pfannkuchen/));
+      expect(screen.getByText('Im Vorrat: Bio Milch 3,8%')).toBeDefined();
+      await user.click(button('2 fehlende Zutaten auf die Einkaufsliste'));
+      expect(screen.queryByRole('button', { name: /fehlende/ })).toBeNull();
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Heute' }));
+      await user.click(button('Schließen'));
+      expect(screen.getByText(/Alles dafür ist da/)).toBeDefined();
+      await user.click(button('Einkauf'));
+      expect(names()).toEqual(['Eier2 Stück, für Pfannkuchen', 'Mehl200 g, für Pfannkuchen']);
+      await user.click(button('Heute'));
+      expect(screen.getByText('Eier, Mehl')).toBeDefined();
+      expect(screen.getAllByRole('button', { name: /^Pfannkuchen/ })).toHaveLength(1);
+    });
+
+    it('suggests recipes that use up food which expires soon', async () => {
+      start();
+      await addFood('Blattspinat');
+      const user = await writeRecipe('Spinatsuppe', '200 g Spinat');
+      await user.click(button('Heute'));
+      expect(button(/^Spinatsuppe.*Verbraucht Blattspinat/)).toBeDefined();
+    });
+
+    it('moves bought food into the stock and undoes both together', async () => {
+      start();
+      const user = userEvent.setup();
+      await user.click(button('Einkauf'));
+      for (const entry of ['2 l Milch', 'Küchenrolle']) {
+        await user.type(screen.getByLabelText('Neuer Eintrag'), `${entry}{Enter}`);
+      }
+      for (const box of screen.getAllByRole('checkbox')) await user.click(box);
+      await user.click(button('2 Gekaufte in den Vorrat übernehmen'));
+      await user.click(button('1 Lebensmittel übernehmen'));
+      expect(screen.getByText(/Die Liste ist leer/)).toBeDefined();
+      await user.click(button('Rückgängig'));
+      expect(names()).toEqual(['Milch2 l', 'Küchenrolle']);
+      await user.click(button('Vorrat'));
+      expect(screen.getByText(/Dein Vorrat ist noch leer/)).toBeDefined();
+    });
+
+    it('takes food from a receipt off the list', async () => {
+      vi.mocked(readReceipt).mockResolvedValue('BIO MILCH 1,19');
+      start();
+      const user = userEvent.setup();
+      await user.click(button('Einkauf'));
+      await user.type(screen.getByLabelText('Neuer Eintrag'), 'Milch{Enter}');
+      await user.click(button('Eintragen'));
+      await user.upload(
+        screen.getByLabelText('Foto vom Kassenzettel auswählen'),
+        new File(['x'], 'zettel.jpg', { type: 'image/jpeg' }),
+      );
+      await user.click(await screen.findByRole('button', { name: '1 Lebensmittel übernehmen' }));
+      expect(screen.getByText(/1 von der Einkaufsliste gestrichen/)).toBeDefined();
+      expect(names()).toEqual([]);
+    });
+
+    it('changes a recipe, and undoing its deletion restores the plan', async () => {
+      start();
+      const user = await writeRecipe('Suppe', '2 Karotten');
+      await user.click(button(/^Suppe/));
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Heute' }));
+      await user.click(button('Ändern'));
+      expect(screen.getByLabelText<HTMLTextAreaElement>(/^Zutaten/).value).toBe('2 Stück Karotten');
+      await user.type(screen.getByLabelText('Name'), ' rot');
+      await user.click(button('Rezept speichern'));
+      const planned = () => screen.queryByRole('button', { name: 'Suppe rot' });
+      await user.click(planned()!);
+      await user.click(button('Löschen'));
+      expect(planned()).toBeNull();
+      await user.click(button('Rückgängig'));
+      expect(planned()).not.toBeNull();
+    });
+
+    it('offers sample recipes to start with', async () => {
+      start();
+      const user = userEvent.setup();
+      await user.click(button('Rezepte'));
+      await user.click(button(/Beispielrezepte hinzufügen/));
+      expect(button(/^Shakshuka/)).toBeDefined();
+    });
   });
 
   describe('receipt', () => {

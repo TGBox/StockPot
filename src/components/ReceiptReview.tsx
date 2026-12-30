@@ -4,6 +4,7 @@ import { PLACE_LABELS, type FoodDraft } from '../domain/food';
 import type { ReceiptItem } from '../domain/receipt';
 
 interface Props {
+  intro: string;
   items: ReceiptItem[];
   today: IsoDate;
   /** Returns false when the entries could not be stored. */
@@ -20,7 +21,7 @@ interface Row extends Omit<ReceiptItem, 'amount' | 'days'> {
 const isComplete = (row: Row) =>
   row.name.trim() !== '' && Number(row.amount) > 0 && /^\d{1,4}$/.test(row.days);
 
-export function ReceiptReview({ items, today, onSave }: Props) {
+export function ReceiptReview({ intro, items, today, onSave }: Props) {
   const [rows, setRows] = useState<Row[]>(() =>
     items.map((item) => ({
       ...item,
@@ -59,10 +60,7 @@ export function ReceiptReview({ items, today, onSave }: Props) {
 
   return (
     <>
-      <p>
-        Auf dem Kassenzettel steht kein Ablaufdatum. Die Haltbarkeit ist deshalb geschätzt. Schau
-        kurz drüber, bevor du alles übernimmst.
-      </p>
+      <p>{intro}</p>
       <ul>
         {rows.map((row, index) => (
           <li key={index} className="receipt-item">

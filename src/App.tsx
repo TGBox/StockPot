@@ -4,32 +4,91 @@ import { AppearancePicker } from './components/AppearancePicker';
 import { Dialog } from './components/Dialog';
 import { FoodForm } from './components/FoodForm';
 import { Navigation, type Page } from './components/Navigation';
+import { ReceiptReview } from './components/ReceiptReview';
 import { ReceiptScan } from './components/ReceiptScan';
+import { RecipeDetail } from './components/RecipeDetail';
+import { RecipeForm } from './components/RecipeForm';
+import { RecipesPage } from './components/RecipesPage';
+import { ShoppingPage } from './components/ShoppingPage';
 import { StockPage } from './components/StockPage';
 import { Toast } from './components/Toast';
 import { TodayPage } from './components/TodayPage';
-import { inStock, type FoodItem } from './domain/food';
+import type { IsoDate } from './domain/dates';
+import { inStock, type FoodDraft, type FoodItem } from './domain/food';
+import {
+  checkRecipe,
+  rankRecipes,
+  SAMPLE_RECIPES,
+  weekFrom,
+  type CheckedRecipe,
+  type Recipe,
+} from './domain/recipes';
+import { findGaps, toReceiptItems, type ShoppingItem } from './domain/shopping';
 import { useAppearance } from './hooks/useAppearance';
-import { useFood } from './hooks/useFood';
+import { useKitchen } from './hooks/useKitchen';
 import { useToday } from './hooks/useToday';
-import type { FoodRepository } from './storage/foodRepository';
+import type { KitchenStore } from './storage/kitchenStore';
 
 type OpenDialog =
   | { kind: 'add' }
   | { kind: 'receipt'; photo: File }
+  | { kind: 'bought'; entries: ShoppingItem[] }
   | { kind: 'food'; item?: FoodItem }
+  | { kind: 'recipe'; id: string }
+  | { kind: 'recipeForm'; recipe?: Recipe }
   | { kind: 'appearance' }
   | null;
 
-export default function App({ repository }: { repository: FoodRepository }) {
+const BOUGHT_INTRO =
+  'Die Haltbarkeit ist geschätzt. Schau kurz drüber, bevor du alles in den Vorrat übernimmst.';
+
+export default function App({ store }: { store: KitchenStore }) {
   const [page, setPage] = useState<Page>('today');
   const [dialog, setDialog] = useState<OpenDialog>(null);
-  const food = useFood(repository);
+  const kitchen = useKitchen(store);
   const today = useToday();
   const { appearance, dark, change } = useAppearance();
-  const stock = useMemo(() => inStock(food.items), [food.items]);
+
+  const stock = useMemo(() => inStock(kitchen.food), [kitchen.food]);
+  const recipes = useMemo(
+    () =>
+      rankRecipes(
+        kitchen.recipes
+          .filter((recipe) => !recipe.deleted)
+          .map((recipe) => checkRecipe(recipe, stock, today)),
+      ),
+    [kitchen.recipes, stock, today],
+  );
+  const shopping = useMemo(
+    () => kitchen.shopping.filter((item) => !item.deleted),
+    [kitchen.shopping],
+  );
+  const meals = useMemo(() => {
+    const week = weekFrom(today);
+    return new Map<IsoDate, CheckedRecipe>(
+      kitchen.plan.flatMap(({ id, recipeId }) => {
+        const meal = recipes.find(({ recipe }) => recipe.id === recipeId);
+        return meal && week.includes(id) ? [[id, meal]] : [];
+      }),
+    );
+  }, [kitchen.plan, recipes, today]);
+  const weekGaps = useMemo(
+    () =>
+      findGaps(
+        [...meals.values()].flatMap(({ recipe }) => recipe.ingredients),
+        stock,
+        shopping,
+        'deinen Wochenplan',
+      ),
+    [meals, stock, shopping],
+  );
 
   const close = () => setDialog(null);
+  const closeIf = (saved: boolean) => {
+    if (saved) close();
+    return saved;
+  };
+  const openRecipe = ({ recipe }: CheckedRecipe) => setDialog({ kind: 'recipe', id: recipe.id });
   const pageProps = {
     stock,
     today,
@@ -37,6 +96,8 @@ export default function App({ repository }: { repository: FoodRepository }) {
     onEdit: (item: FoodItem) => setDialog({ kind: 'food', item }),
     onAppearance: () => setDialog({ kind: 'appearance' }),
   };
+  const openedRecipe =
+    dialog?.kind === 'recipe' ? recipes.find(({ recipe }) => recipe.id === dialog.id) : undefined;
 
   return (
     <div className="shell">
@@ -47,10 +108,43 @@ export default function App({ repository }: { repository: FoodRepository }) {
         onAppearance={pageProps.onAppearance}
       />
       <main key={page}>
-        {page === 'today' ? (
-          <TodayPage {...pageProps} onFinish={food.finish} />
-        ) : (
-          <StockPage {...pageProps} onStep={food.step} />
+        {page === 'today' && (
+          <TodayPage
+            {...pageProps}
+            meal={meals.get(today)}
+            suggestions={recipes
+              .filter((recipe) => recipe.rescues.length > 0 && recipe !== meals.get(today))
+              .slice(0, 3)}
+            shopping={shopping.filter((item) => !item.checked)}
+            onRecipe={openRecipe}
+            onNavigate={setPage}
+            onFinish={kitchen.finishFood}
+          />
+        )}
+        {page === 'stock' && <StockPage {...pageProps} onStep={kitchen.stepFood} />}
+        {page === 'recipes' && (
+          <RecipesPage
+            today={today}
+            recipes={recipes}
+            meals={meals}
+            gaps={weekGaps}
+            onNew={() => setDialog({ kind: 'recipeForm' })}
+            onSamples={() => kitchen.addRecipes(SAMPLE_RECIPES)}
+            onRecipe={openRecipe}
+            onUnplan={(date) => kitchen.planMeal(date, null)}
+            onShop={kitchen.shopFor}
+          />
+        )}
+        {page === 'shopping' && (
+          <ShoppingPage
+            shopping={shopping}
+            onAdd={(draft) => kitchen.addShopping([draft])}
+            onCheck={kitchen.checkShopping}
+            onRemove={(item) =>
+              kitchen.removeShopping([item], `${item.name} von der Liste genommen`)
+            }
+            onStockUp={(entries) => setDialog({ kind: 'bought', entries })}
+          />
         )}
       </main>
       {dialog?.kind === 'add' && (
@@ -69,11 +163,17 @@ export default function App({ repository }: { repository: FoodRepository }) {
             today={today}
             onPhoto={(photo) => setDialog({ kind: 'receipt', photo })}
             onManual={() => setDialog({ kind: 'food' })}
-            onSave={(drafts) => {
-              const saved = food.addAll(drafts);
-              if (saved) close();
-              return saved;
-            }}
+            onSave={(drafts) => closeIf(kitchen.stockUp(drafts))}
+          />
+        </Dialog>
+      )}
+      {dialog?.kind === 'bought' && (
+        <Dialog title="In den Vorrat" onClose={close}>
+          <ReceiptReview
+            intro={BOUGHT_INTRO}
+            items={toReceiptItems(dialog.entries)}
+            today={today}
+            onSave={(drafts: FoodDraft[]) => closeIf(kitchen.stockUp(drafts, dialog.entries))}
           />
         </Dialog>
       )}
@@ -85,15 +185,44 @@ export default function App({ repository }: { repository: FoodRepository }) {
           <FoodForm
             item={dialog.item}
             today={today}
-            onSave={(draft) => {
-              const saved = food.save(draft, dialog.item?.id);
-              if (saved) close();
-              return saved;
-            }}
+            onSave={(draft) => closeIf(kitchen.saveFood(draft, dialog.item?.id))}
             onFinish={(outcome) => {
-              if (dialog.item) food.finish(dialog.item, outcome);
+              if (dialog.item) kitchen.finishFood(dialog.item, outcome);
               close();
             }}
+          />
+        </Dialog>
+      )}
+      {openedRecipe && (
+        <Dialog title={openedRecipe.recipe.name} onClose={close}>
+          <RecipeDetail
+            recipe={openedRecipe}
+            today={today}
+            stock={stock}
+            shopping={shopping}
+            meals={meals}
+            failure={kitchen.notice?.undo ? undefined : kitchen.notice?.text}
+            onShop={kitchen.shopFor}
+            onPlan={(date, planned) => kitchen.planMeal(date, planned ? openedRecipe.recipe : null)}
+            onEdit={() => setDialog({ kind: 'recipeForm', recipe: openedRecipe.recipe })}
+            onDelete={() => {
+              kitchen.deleteRecipe(openedRecipe.recipe);
+              close();
+            }}
+          />
+        </Dialog>
+      )}
+      {dialog?.kind === 'recipeForm' && (
+        <Dialog title={dialog.recipe ? 'Rezept ändern' : 'Neues Rezept'} onClose={close}>
+          <RecipeForm
+            recipe={dialog.recipe}
+            onSave={(draft) =>
+              closeIf(
+                dialog.recipe
+                  ? kitchen.changeRecipe({ ...dialog.recipe, ...draft })
+                  : kitchen.addRecipes([draft]),
+              )
+            }
           />
         </Dialog>
       )}
@@ -103,8 +232,8 @@ export default function App({ repository }: { repository: FoodRepository }) {
         </Dialog>
       )}
       <div role="status">
-        {food.notice && !dialog && (
-          <Toast notice={food.notice} onUndo={food.undo} onDismiss={food.dismissNotice} />
+        {kitchen.notice && !dialog && (
+          <Toast notice={kitchen.notice} onUndo={kitchen.undo} onDismiss={kitchen.dismissNotice} />
         )}
       </div>
     </div>

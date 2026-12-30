@@ -50,7 +50,8 @@ h2 {
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -62,7 +63,8 @@ button {
   cursor: pointer;
 }
 input,
-select {
+select,
+textarea {
   width: 100%;
   min-height: 46px;
   padding: 0 12px;
@@ -109,8 +111,13 @@ main {
   padding: calc(22px + env(safe-area-inset-top)) 18px 110px;
 }
 .wall + .content {
-  gap: 4px;
+  gap: 28px;
   padding-top: 22px;
+}
+.today-sections > section {
+  display: grid;
+  align-content: start;
+  gap: 10px;
 }
 .page-head {
   display: flex;
@@ -123,7 +130,7 @@ main {
 .nav {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   align-items: center;
   padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
   border-top: 2px solid var(--line);
@@ -380,7 +387,8 @@ dialog::backdrop {
   font-weight: 700;
 }
 .food-form input,
-.food-form select {
+.food-form select,
+.food-form textarea {
   font-size: 1rem;
   font-weight: 500;
 }
@@ -406,6 +414,139 @@ dialog::backdrop {
   border: 2px solid var(--danger);
   border-radius: calc(12px * var(--radius));
   font-weight: 700;
+}
+
+/* Recipes and week */
+.recipe-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+.recipe-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 14px 16px;
+  border: 2px solid var(--line);
+  border-radius: calc(18px * var(--radius));
+  background: var(--card);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.recipe-card b {
+  font-size: 1.125rem;
+}
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.dots i {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+}
+.dots .there {
+  background: var(--accent);
+}
+.section {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.section > ul {
+  width: 100%;
+}
+.week li {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  min-height: 48px;
+  border-bottom: 2px solid var(--line);
+}
+.week button {
+  text-align: left;
+  font-weight: 700;
+}
+.ingredients li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 2px solid var(--line);
+}
+.ingredients small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.ingredients li > :last-child {
+  flex: none;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.days .chip {
+  padding: 0 4px;
+}
+.steps {
+  white-space: pre-line;
+  line-height: 1.6;
+}
+textarea {
+  padding: 10px 12px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+/* Shopping list */
+.shopping {
+  max-width: 720px;
+}
+.add-line {
+  display: flex;
+  gap: 10px;
+}
+.add-line input {
+  flex: 1;
+}
+.shopping-list li {
+  display: flex;
+  align-items: center;
+  border-bottom: 2px solid var(--line);
+}
+.shopping-list label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.shopping-list input {
+  flex: none;
+  width: 26px;
+  min-height: 26px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.shopping-list small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.shopping-list :checked + span b {
+  color: var(--muted);
+  text-decoration: line-through;
 }
 
 /* Receipt */
@@ -653,7 +794,7 @@ dialog::backdrop {
     align-items: center;
   }
   .groups,
-  .columns {
+  .today-sections {
     display: grid;
     grid-template-columns: 1fr 1fr;
     column-gap: 44px;
