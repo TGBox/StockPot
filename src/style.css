@@ -183,7 +183,7 @@ main {
   background: var(--soft);
   color: var(--ink);
 }
-.button.start {
+.start {
   align-self: flex-start;
 }
 .icon-button {
@@ -577,10 +577,35 @@ textarea {
   text-decoration: line-through;
 }
 
+/* Staples */
+.staples li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 2px solid var(--line);
+}
+.staples li > :first-child {
+  flex: 1;
+  min-height: 56px;
+  padding: 6px 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.staples small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 /* Receipt */
 .choices {
   display: grid;
   gap: 12px;
+}
+.choices label:not(.button) {
+  display: grid;
+  gap: 4px;
+  font-weight: 700;
 }
 .choices .button,
 .photo-button {
@@ -703,7 +728,8 @@ textarea {
 }
 .setup a,
 .setup-step a,
-.choices a {
+.choices a,
+.source-link {
   color: var(--accent);
   font-weight: 700;
 }

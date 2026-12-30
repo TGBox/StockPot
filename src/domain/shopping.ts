@@ -14,6 +14,8 @@ export interface ShoppingItem extends ShoppingDraft {
   updatedAt: string;
   /** The entry stays, so a later sync can tell other devices about it. */
   deleted?: true;
+  /** Not an entry but food that should always be there, see `staples.ts`. */
+  staple?: true;
 }
 
 export interface ShoppingGaps {

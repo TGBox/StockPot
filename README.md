@@ -53,9 +53,14 @@ Veröffentlicht wird der Branch `gh-pages` unter <https://tgbox.github.io/StockP
 - **Wegwerf-Statistik:** zeigt im Vorrat, welcher Anteil weggeworfen wurde und was am häufigsten.
 - **Rezepte:** speichern, mit dem Vorrat abgleichen und für die nächsten sieben Tage einplanen. „Heute“
   schlägt Rezepte vor, die bald ablaufende Lebensmittel verbrauchen.
+- **Rezepte aus dem Internet:** Link oder kopierten Text einfügen, prüfen und speichern. Einen Link lädt
+  der Dienst [Jina Reader](https://jina.ai/reader), weil Browser fremde Seiten nicht lesen dürfen. Er
+  erfährt die Adresse des Rezepts, aber nichts aus dem Vorrat. Text wird auf dem Gerät gelesen.
 - **Gekocht:** Verbrauchtes und weggeworfene Reste in einem Schritt aus dem Vorrat austragen.
 - **Einkauf:** fehlende Zutaten aus Rezepten sammeln, eigene Einträge ergänzen und Gekauftes in den
   Vorrat übernehmen.
+- **Grundvorrat:** festlegen, was immer da sein soll, zum Beispiel „2 Packungen Nudeln“. Ist weniger im
+  Vorrat, kommt der Rest von selbst auf die Einkaufsliste.
 - **Erinnerungen:** eine Benachrichtigung am Morgen, wenn etwas bald abläuft, auch bei geschlossener
   App. Braucht den Abgleich.
 - **Aussehen:** sechs Themes, jeweils hell, dunkel oder passend zum Gerät.
@@ -101,6 +106,7 @@ StockPot/
 │   ├── domain/       Regeln für Lebensmittel und Datum, ohne React
 │   ├── hooks/        Zustand der App
 │   ├── ocr/          Texterkennung für Kassenzettel
+│   ├── recipes/      Rezepte aus dem Internet laden
 │   ├── reminders/    Erinnerungen: Einrichtung und täglicher Versand
 │   ├── storage/      Speicherung im Browser
 │   ├── sync/         Abgleich über GitHub

@@ -26,6 +26,10 @@ const UNIT_WORDS: [RegExp, string][] = [
   [/^prisen?$/i, 'Prise'],
   [/^scheiben?$/i, 'Scheibe'],
   [/^würfel$/i, 'Würfel'],
+  [/^stangen?$/i, 'Stange'],
+  [/^(?:tassen?|ta)$/i, 'Tasse'],
+  [/^(?:msp|messerspitzen?)$/i, 'Messerspitze'],
+  [/^zweige?$/i, 'Zweig'],
 ];
 const PLURALS: Record<string, string> = {
   Packung: 'Packungen',
@@ -35,6 +39,10 @@ const PLURALS: Record<string, string> = {
   Zehe: 'Zehen',
   Prise: 'Prisen',
   Scheibe: 'Scheiben',
+  Stange: 'Stangen',
+  Tasse: 'Tassen',
+  Messerspitze: 'Messerspitzen',
+  Zweig: 'Zweige',
 };
 const FRACTIONS: Record<string, number> = {
   '½': 0.5,
@@ -175,7 +183,7 @@ export function toBase(amount: number, unit: string): { amount: number; unit: st
   return { amount: amount * factor, unit: base };
 }
 
-function fromBase(amount: number, unit: string): Pick<Ingredient, 'amount' | 'unit'> {
+export function fromBase(amount: number, unit: string): Pick<Ingredient, 'amount' | 'unit'> {
   const rounded = Math.round(amount * 100) / 100;
   if (rounded >= 1000 && (unit === 'g' || unit === 'ml')) {
     return { amount: rounded / 1000, unit: unit === 'g' ? 'kg' : 'l' };

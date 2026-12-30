@@ -292,6 +292,68 @@ describe('App', () => {
       expect(screen.getByText('6 Stück')).toBeDefined();
     });
 
+    it('puts staples on the list when they run out, and undoes both together', async () => {
+      start();
+      await addFood('Bio Milch 3,8%');
+      const user = userEvent.setup();
+      await user.click(button('Einkauf'));
+      await user.click(button('Grundvorrat'));
+      const field = screen.getByLabelText('Was immer da sein soll');
+      await user.type(field, 'Milch{Enter}');
+      await user.type(field, '2 Packungen Nudeln{Enter}');
+      expect(screen.getByText('mindestens 2 Packungen, nichts da')).toBeDefined();
+      await user.click(button('Schließen'));
+      expect(names()).toEqual(['Nudeln2 Packungen, für deinen Grundvorrat']);
+      await user.click(button('Heute'));
+      await user.click(button('Aufgebraucht'));
+      expect(screen.getByText(/Neu auf der Einkaufsliste: Milch/)).toBeDefined();
+      await user.click(button('Einkauf'));
+      expect(names()).toHaveLength(2);
+      await user.click(button('Rückgängig'));
+      expect(names()).toEqual(['Nudeln2 Packungen, für deinen Grundvorrat']);
+    });
+
+    it('forgets a new staple when adding it is undone', async () => {
+      start();
+      const user = userEvent.setup();
+      await user.click(button('Einkauf'));
+      await user.click(button('Grundvorrat'));
+      await user.type(screen.getByLabelText('Was immer da sein soll'), 'Milch{Enter}');
+      await user.click(button('Schließen'));
+      await user.click(button('Rückgängig'));
+      expect(names()).toEqual([]);
+      await user.click(button('Grundvorrat'));
+      expect(screen.queryByText(/immer etwas da/)).toBeNull();
+    });
+
+    it('imports a recipe from a link, or from text when the page has none', async () => {
+      const page = `<script type="application/ld+json">${JSON.stringify({
+        '@type': 'Recipe',
+        name: 'Linsensuppe',
+        recipeIngredient: ['200 g Linsen'],
+      })}</script>`;
+      const fetchPage = vi
+        .fn<(url: string) => Promise<Response>>()
+        .mockResolvedValueOnce(new Response('<p>Nichts</p>'))
+        .mockResolvedValueOnce(new Response(page));
+      vi.stubGlobal('fetch', fetchPage);
+      start();
+      const user = userEvent.setup();
+      await user.click(button('Rezepte'));
+      await user.click(button('Rezept aus dem Internet'));
+      const field = screen.getByLabelText('Link oder Text');
+      await user.type(field, 'https://example.com/suppe?utm_source=app');
+      await user.click(button('Rezept übernehmen'));
+      expect((await screen.findByRole('alert')).textContent).toMatch(/kein Rezept gefunden/);
+      await user.click(button('Rezept übernehmen'));
+      expect((await screen.findByLabelText<HTMLInputElement>('Name')).value).toBe('Linsensuppe');
+      expect(fetchPage.mock.calls[1][0]).toBe('https://r.jina.ai/https://example.com/suppe');
+      await user.click(button('Rezept speichern'));
+      await user.click(button(/^Linsensuppe/));
+      expect(screen.getByRole('link', { name: 'Zum Original bei example.com' })).toBeDefined();
+      vi.unstubAllGlobals();
+    });
+
     it('offers sample recipes to start with', async () => {
       start();
       const user = userEvent.setup();

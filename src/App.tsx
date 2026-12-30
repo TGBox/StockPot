@@ -10,9 +10,11 @@ import { ReceiptReview } from './components/ReceiptReview';
 import { ReceiptScan } from './components/ReceiptScan';
 import { RecipeDetail } from './components/RecipeDetail';
 import { RecipeForm } from './components/RecipeForm';
+import { RecipeImport } from './components/RecipeImport';
 import { RecipesPage } from './components/RecipesPage';
 import { ReminderPanel, reminderSummary } from './components/ReminderPanel';
 import { ShoppingPage } from './components/ShoppingPage';
+import { StaplesPanel } from './components/StaplesPanel';
 import { StockPage } from './components/StockPage';
 import { SyncPanel, syncSummary } from './components/SyncPanel';
 import { Toast } from './components/Toast';
@@ -27,7 +29,9 @@ import {
   weekFrom,
   type CheckedRecipe,
   type Recipe,
+  type RecipeDraft,
 } from './domain/recipes';
+import { isStaple } from './domain/staples';
 import { findGaps, toReceiptItems, type ShoppingItem } from './domain/shopping';
 import { useAppearance } from './hooks/useAppearance';
 import { useKitchen } from './hooks/useKitchen';
@@ -42,11 +46,13 @@ type OpenDialog =
   | { kind: 'barcode' }
   | { kind: 'product'; product: Product }
   | { kind: 'waste' }
+  | { kind: 'staples' }
   | { kind: 'bought'; entries: ShoppingItem[] }
   | { kind: 'food'; item?: FoodItem }
   | { kind: 'recipe'; id: string }
   | { kind: 'cook'; recipe: CheckedRecipe }
-  | { kind: 'recipeForm'; recipe?: Recipe }
+  | { kind: 'recipeForm'; recipe?: Recipe; draft?: RecipeDraft }
+  | { kind: 'recipeImport' }
   | { kind: 'settings' }
   | { kind: 'sync' }
   | { kind: 'reminders' }
@@ -54,6 +60,9 @@ type OpenDialog =
 
 const BOUGHT_INTRO =
   'Die Haltbarkeit ist geschätzt. Schau kurz drüber, bevor du alles in den Vorrat übernimmst.';
+
+const IMPORT_INTRO =
+  'Schau kurz drüber, ob Zutaten und Mengen stimmen. Danach kannst du das Rezept speichern.';
 
 const PRODUCT_INTROS: Record<Product['source'], string> = {
   stock: 'Das hattest du schon einmal. Trag am besten das Datum von der Packung ein.',
@@ -87,6 +96,7 @@ export default function App({ store }: { store: KitchenStore }) {
     () => kitchen.shopping.filter((item) => !item.deleted),
     [kitchen.shopping],
   );
+  const staples = useMemo(() => kitchen.shopping.filter(isStaple), [kitchen.shopping]);
   const meals = useMemo(() => {
     const week = weekFrom(today);
     return new Map<IsoDate, CheckedRecipe>(
@@ -159,6 +169,7 @@ export default function App({ store }: { store: KitchenStore }) {
             {...pageProps}
             onStep={kitchen.stepFood}
             onWaste={() => setDialog({ kind: 'waste' })}
+            onStaples={() => setDialog({ kind: 'staples' })}
           />
         )}
         {page === 'recipes' && (
@@ -168,6 +179,7 @@ export default function App({ store }: { store: KitchenStore }) {
             meals={meals}
             cooked={cooked}
             gaps={weekGaps}
+            onImport={() => setDialog({ kind: 'recipeImport' })}
             onNew={() => setDialog({ kind: 'recipeForm' })}
             onSamples={kitchen.addSamples}
             onRecipe={openRecipe}
@@ -178,6 +190,7 @@ export default function App({ store }: { store: KitchenStore }) {
         {page === 'shopping' && (
           <ShoppingPage
             shopping={shopping}
+            onStaples={() => setDialog({ kind: 'staples' })}
             onAdd={(draft) => kitchen.addShopping([draft])}
             onCheck={kitchen.checkShopping}
             onRemove={(item) =>
@@ -234,6 +247,17 @@ export default function App({ store }: { store: KitchenStore }) {
       {dialog?.kind === 'waste' && (
         <Dialog title="Wegwerf-Statistik" onClose={close}>
           <WastePanel food={kitchen.food} today={today} />
+        </Dialog>
+      )}
+      {dialog?.kind === 'staples' && (
+        <Dialog title="Grundvorrat" onClose={close}>
+          <StaplesPanel
+            staples={staples}
+            stock={stock}
+            failure={kitchen.notice?.undo ? undefined : kitchen.notice?.text}
+            onSave={kitchen.saveStaple}
+            onRemove={kitchen.removeStaple}
+          />
         </Dialog>
       )}
       {dialog?.kind === 'bought' && (
@@ -302,10 +326,17 @@ export default function App({ store }: { store: KitchenStore }) {
           />
         </Dialog>
       )}
+      {dialog?.kind === 'recipeImport' && (
+        <Dialog title="Rezept aus dem Internet" onClose={close}>
+          <RecipeImport onRecipe={(draft) => setDialog({ kind: 'recipeForm', draft })} />
+        </Dialog>
+      )}
       {dialog?.kind === 'recipeForm' && (
         <Dialog title={dialog.recipe ? 'Rezept ändern' : 'Neues Rezept'} onClose={close}>
           <RecipeForm
             recipe={dialog.recipe}
+            draft={dialog.draft}
+            intro={dialog.draft && IMPORT_INTRO}
             onSave={(draft) =>
               closeIf(
                 dialog.recipe

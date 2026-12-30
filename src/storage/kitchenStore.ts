@@ -72,6 +72,7 @@ const CHECKS: Record<Table, (row: Fields) => boolean> = {
     isText(row.steps) &&
     Array.isArray(row.ingredients) &&
     row.ingredients.every((entry) => isRow(entry) && isIngredient(entry)) &&
+    isOptional(row.source, 'string') &&
     isDeletable(row),
   plan: (row) =>
     isIsoDate(row.id) &&
@@ -81,6 +82,7 @@ const CHECKS: Record<Table, (row: Fields) => boolean> = {
     isIngredient(row) &&
     typeof row.checked === 'boolean' &&
     isOptional(row.source, 'string') &&
+    (row.staple === undefined || row.staple === true) &&
     isDeletable(row),
 };
 

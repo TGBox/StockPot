@@ -8,6 +8,8 @@ export interface RecipeDraft {
   portions: number;
   ingredients: Ingredient[];
   steps: string;
+  /** Address of the page it was taken from. */
+  source?: string;
 }
 
 export interface Recipe extends RecipeDraft {
@@ -64,6 +66,16 @@ export function rankRecipes(recipes: CheckedRecipe[]): CheckedRecipe[] {
       gaps(a) - gaps(b) ||
       a.recipe.name.localeCompare(b.recipe.name, 'de'),
   );
+}
+
+/** The original page. Data may come from a synced file, so only web addresses are accepted. */
+export function sourceOf({ source }: Recipe): URL | null {
+  try {
+    const url = new URL(source ?? '');
+    return /^https?:$/.test(url.protocol) ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 export function readyLabel({ ready, ingredients }: CheckedRecipe): string {

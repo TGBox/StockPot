@@ -7,6 +7,7 @@ const KEEP_REMOVED_DAYS = 180;
 type Row = Kitchen[Table][number];
 
 function isGone(row: Row): boolean {
+  if ('staple' in row && row.staple) return false;
   if ('deleted' in row && row.deleted) return true;
   if ('outcome' in row && row.outcome) return true;
   // Meals are only of interest while their day is near; their id is the date.

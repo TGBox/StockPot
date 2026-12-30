@@ -14,6 +14,7 @@ interface Props {
   /** What the planned meals still need. */
   gaps: ShoppingGaps;
   onNew: () => void;
+  onImport: () => void;
   onSamples: () => void;
   onRecipe: (recipe: CheckedRecipe) => void;
   onUnplan: (date: IsoDate) => void;
@@ -31,6 +32,9 @@ export function RecipesPage(props: Props) {
           Neues Rezept
         </button>
       </div>
+      <button type="button" className="button secondary start" onClick={props.onImport}>
+        Rezept aus dem Internet
+      </button>
       {recipes.length === 0 ? (
         <section className="section">
           <p>

@@ -1,6 +1,6 @@
 import { dayLabel, type IsoDate } from '../domain/dates';
 import { formatQuantity, isSameFood } from '../domain/ingredients';
-import { weekFrom, type CheckedRecipe } from '../domain/recipes';
+import { sourceOf, weekFrom, type CheckedRecipe } from '../domain/recipes';
 import { findGaps, type ShoppingItem } from '../domain/shopping';
 import type { FoodItem } from '../domain/food';
 import type { ShoppingGaps } from '../domain/shopping';
@@ -25,6 +25,7 @@ export function RecipeDetail(props: Props) {
   const { recipe: checked, today, stock, shopping, meals } = props;
   const { recipe, ingredients } = checked;
   const gaps = findGaps(recipe.ingredients, stock, shopping, recipe.name);
+  const source = sourceOf(recipe);
   const missing = gaps.add.length + gaps.raise.length;
 
   return (
@@ -86,6 +87,11 @@ export function RecipeDetail(props: Props) {
         </div>
       </section>
       {recipe.steps && <p className="steps">{recipe.steps}</p>}
+      {source && (
+        <a className="source-link" href={source.href} target="_blank" rel="noreferrer">
+          Zum Original bei {source.hostname.replace(/^www\./, '')}
+        </a>
+      )}
       <button type="button" className="button" onClick={props.onCook}>
         Gekocht
       </button>

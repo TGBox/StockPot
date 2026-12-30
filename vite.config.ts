@@ -64,13 +64,13 @@ function reminderScript(): Plugin {
 }
 
 /**
- * Limits what the page may load and where it may send data: GitHub for syncing, and
- * Open Food Facts for the names of scanned products. Left out in development, where Vite needs inline scripts.
+ * Limits what the page may load and where it may send data: GitHub for syncing, Open Food Facts for
+ * the names of scanned products, and Jina Reader for loading recipe pages. Left out in development, where Vite needs inline scripts.
  */
 function contentSecurityPolicy(): Plugin {
   const policy = [
     "default-src 'self'",
-    "connect-src 'self' https://api.github.com https://world.openfoodfacts.org",
+    "connect-src 'self' https://api.github.com https://world.openfoodfacts.org https://r.jina.ai",
     "font-src 'self' data:",
     "img-src 'self' blob: data:",
     "style-src 'self' 'unsafe-inline'",
