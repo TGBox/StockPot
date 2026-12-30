@@ -42,6 +42,8 @@ const NOT_AN_ITEM =
 const NOT_FOOD =
   /trage|tasche(?!n)|tüte|küchenrolle|toilettenpapier|taschent[uü]|serviette|spülmittel|spültabs|waschmittel|weichspüler|reiniger|seife|shampoo|duschgel|zahnpasta|zahnbürste|deo\b|müllbeutel|alufolie|backpapier|frischhalte|schwamm|batterie|windel|katzen|hunde|zeitung|zigarette|(?<!sonnen)blumen(?!kohl)|kerze/i;
 
+export const isFood = (name: string) => !NOT_FOOD.test(name);
+
 const ABBREVIATIONS: [RegExp, string][] = [
   [/^gem\.?\s*(?=hack)/i, 'gemischtes '],
   [/\bjogh\.?(?=\s|$)/i, 'Joghurt'],
@@ -186,7 +188,7 @@ export function parseReceipt(text: string): ReceiptItem[] {
       name,
       amount: line.quantity?.amount ?? 1,
       unit: line.quantity?.unit ?? 'Stück',
-      food: !NOT_FOOD.test(name),
+      food: isFood(name),
       ...shelfLifeOf(name),
     };
   });

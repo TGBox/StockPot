@@ -17,6 +17,8 @@ interface Props {
 
 type State = ReadStep | { step: 'done'; items: ReceiptItem[] } | { step: 'failed'; text: string };
 
+const INTRO =
+  'Auf dem Kassenzettel steht kein Ablaufdatum. Die Haltbarkeit ist deshalb geschätzt. Schau kurz drüber, bevor du alles übernimmst.';
 const NOTHING_FOUND =
   'Auf dem Foto wurden keine Lebensmittel erkannt. Fotografiere den Zettel gerade, bei gutem Licht und möglichst nah.';
 const FAILURES = {
@@ -52,7 +54,7 @@ export function ReceiptScan({ photo, today, onPhoto, onManual, onSave }: Props) 
   }, [photo]);
 
   if (state.step === 'done') {
-    return <ReceiptReview items={state.items} today={today} onSave={onSave} />;
+    return <ReceiptReview intro={INTRO} items={state.items} today={today} onSave={onSave} />;
   }
   if (state.step === 'failed') {
     return (

@@ -11,20 +11,41 @@ import {
   type Outcome,
 } from '../domain/food';
 import { artFor } from '../domain/foodArt';
+import { readyLabel, type CheckedRecipe } from '../domain/recipes';
+import type { ShoppingItem } from '../domain/shopping';
 import { FoodArt } from './FoodArt';
 import { FoodRow } from './FoodRow';
 import { Icon } from './Icon';
+import { RecipeCard } from './RecipeCard';
 
 interface Props {
   stock: FoodItem[];
   today: IsoDate;
+  meal?: CheckedRecipe;
+  /** Recipes that use up food which expires soon. */
+  suggestions: CheckedRecipe[];
+  shopping: ShoppingItem[];
   onAdd: () => void;
+  onRecipe: (recipe: CheckedRecipe) => void;
+  onNavigate: (page: 'recipes' | 'shopping') => void;
   onEdit: (item: FoodItem) => void;
   onFinish: (item: FoodItem, outcome: Outcome) => void;
   onAppearance: () => void;
 }
 
-export function TodayPage({ stock, today, onAdd, onEdit, onFinish, onAppearance }: Props) {
+export function TodayPage({
+  stock,
+  today,
+  meal,
+  suggestions,
+  shopping,
+  onAdd,
+  onRecipe,
+  onNavigate,
+  onEdit,
+  onFinish,
+  onAppearance,
+}: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { shelf, next } = splitByUrgency(stock, today);
   const selected = shelf.find((item) => item.id === selectedId) ?? shelf.at(0);
@@ -100,16 +121,64 @@ export function TodayPage({ stock, today, onAdd, onEdit, onFinish, onAppearance 
           </div>
         )}
       </section>
-      {next.length > 0 && (
-        <section className="content">
-          <h2>Danach an der Reihe</h2>
-          <ul className="food-list columns">
-            {next.map((item) => (
-              <FoodRow key={item.id} item={item} today={today} onEdit={onEdit} />
-            ))}
-          </ul>
+      <div className="content today-sections">
+        <section>
+          <h2>Heute geplant</h2>
+          {meal ? (
+            <RecipeCard recipe={meal} detail={readyLabel(meal)} onOpen={onRecipe} />
+          ) : (
+            <>
+              <p className="muted">Für heute ist noch nichts geplant.</p>
+              <button
+                type="button"
+                className="button secondary start"
+                onClick={() => onNavigate('recipes')}
+              >
+                Rezept aussuchen
+              </button>
+            </>
+          )}
         </section>
-      )}
+        {suggestions.length > 0 && (
+          <section>
+            <h2>Damit nichts schlecht wird</h2>
+            <ul className="recipe-list">
+              {suggestions.map((recipe) => (
+                <li key={recipe.recipe.id}>
+                  <RecipeCard
+                    recipe={recipe}
+                    detail={`Verbraucht ${recipe.rescues.join(', ')}. ${readyLabel(recipe)}`}
+                    onOpen={onRecipe}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {shopping.length > 0 && (
+          <section>
+            <h2>Beim nächsten Einkauf</h2>
+            <p>{shopping.map((item) => item.name).join(', ')}</p>
+            <button
+              type="button"
+              className="button secondary start"
+              onClick={() => onNavigate('shopping')}
+            >
+              Einkaufsliste öffnen
+            </button>
+          </section>
+        )}
+        {next.length > 0 && (
+          <section>
+            <h2>Danach an der Reihe</h2>
+            <ul className="food-list">
+              {next.map((item) => (
+                <FoodRow key={item.id} item={item} today={today} onEdit={onEdit} />
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
     </>
   );
 }

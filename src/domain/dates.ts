@@ -28,6 +28,13 @@ export function daysBetween(from: IsoDate, to: IsoDate): number {
   return Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
 }
 
+/** "Heute" or a short day such as "Do 31." */
+export function dayLabel(date: IsoDate, today: IsoDate): string {
+  if (date === today) return 'Heute';
+  const weekday = formatDate(date, { weekday: 'short' }).replace('.', '');
+  return `${weekday} ${Number(date.slice(8))}.`;
+}
+
 export function formatDate(date: IsoDate, options: Intl.DateTimeFormatOptions): string {
   return new Date(toUtc(date)).toLocaleDateString('de-DE', { ...options, timeZone: 'UTC' });
 }
