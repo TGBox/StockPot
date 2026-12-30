@@ -1,7 +1,7 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
-// jsdom has neither matchMedia nor modal dialogs.
+// jsdom has neither matchMedia, modal dialogs nor object URLs.
 window.matchMedia = vi.fn().mockImplementation((query: string) => ({
   matches: false,
   media: query,
@@ -14,6 +14,9 @@ HTMLDialogElement.prototype.showModal = function showModal() {
 HTMLDialogElement.prototype.close = function close() {
   this.open = false;
 };
+
+URL.createObjectURL = () => 'blob:photo';
+URL.revokeObjectURL = () => {};
 
 afterEach(() => {
   cleanup();

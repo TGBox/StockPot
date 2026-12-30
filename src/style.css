@@ -408,6 +408,107 @@ dialog::backdrop {
   font-weight: 700;
 }
 
+/* Receipt */
+.choices {
+  display: grid;
+  gap: 12px;
+}
+.choices .button,
+.photo-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.photo-button {
+  position: relative;
+  min-height: 48px;
+  cursor: pointer;
+}
+.photo-button input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.photo-button:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.receipt-photo {
+  display: block;
+  max-width: 100%;
+  max-height: 46dvh;
+  margin: auto;
+  border-radius: calc(12px * var(--radius));
+}
+.progress {
+  display: grid;
+  gap: 8px;
+  text-align: center;
+  font-weight: 700;
+}
+.progress progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.receipt-item {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 2px solid var(--line);
+}
+.receipt-item > * {
+  grid-column: 2;
+}
+.receipt-item > input[type='checkbox'] {
+  grid-column: 1;
+  width: 26px;
+  min-height: 26px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.receipt-item > input[type='checkbox'] + input {
+  grid-row: 1;
+}
+.receipt-raw {
+  overflow-wrap: anywhere;
+}
+.receipt-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.receipt-fields label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.receipt-fields input {
+  width: 76px;
+}
+.warn {
+  padding: 2px 8px;
+  border-radius: calc(8px * var(--radius));
+  background: #ffcf4d;
+  color: #1c2b1f;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.sheet-foot {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  background: var(--bg);
+}
+
 /* Theme picker */
 .themes {
   display: grid;

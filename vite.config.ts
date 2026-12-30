@@ -1,16 +1,75 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const { version: OCR_VERSION } = createRequire(import.meta.url)('tesseract.js/package.json') as {
+  version: string;
+};
+const OCR_PATH = `ocr/${OCR_VERSION}/`;
+
+/** Serves the text recognition from this app, so no photo and no request leaves for another host. */
+function textRecognition(): Plugin {
+  const core = ['relaxedsimd-lstm', 'simd-lstm', 'lstm'].map(
+    (variant) => `tesseract.js-core/tesseract-core-${variant}.wasm.js`,
+  );
+  const files = new Map(
+    [
+      'tesseract.js/dist/worker.min.js',
+      ...core,
+      '@tesseract.js-data/deu/4.0.0_best_int/deu.traineddata.gz',
+    ].map((path) => [path.slice(path.lastIndexOf('/') + 1), `node_modules/${path}`]),
+  );
+  return {
+    name: 'text-recognition',
+    configureServer(server) {
+      server.middlewares.use(`/${OCR_PATH}`, (request, response, next) => {
+        const name = request.url?.slice(1).split('?')[0] ?? '';
+        const file = files.get(name);
+        if (!file) return next();
+        response.setHeader(
+          'Content-Type',
+          name.endsWith('.js') ? 'text/javascript' : 'application/gzip',
+        );
+        response.end(readFileSync(file));
+      });
+    },
+    generateBundle() {
+      for (const [name, file] of files) {
+        this.emitFile({ type: 'asset', fileName: OCR_PATH + name, source: readFileSync(file) });
+      }
+    },
+  };
+}
+
 export default defineConfig({
   // Relative URLs so the build also works below a sub path.
   base: './',
+  define: { __OCR_PATH__: JSON.stringify(OCR_PATH) },
   plugins: [
     react(),
+    textRecognition(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,woff2,png,ico}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,woff2,png,ico}'],
+        // About 5 MB, so it is only fetched with the first receipt and then kept for offline use.
+        globIgnores: ['ocr/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.includes('/ocr/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'text-recognition',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 4 },
+            },
+          },
+        ],
+      },
       manifest: {
         name: 'StockPot',
         short_name: 'StockPot',

@@ -4,8 +4,8 @@ import type { FoodRepository } from '../storage/foodRepository';
 
 export interface Notice {
   text: string;
-  /** Entry as it was before the change; `null` means it did not exist. */
-  undo?: { id: string; before: FoodItem | null };
+  /** Entries as they were before the change; `null` means an entry did not exist. */
+  undo?: { id: string; before: FoodItem | null }[];
 }
 
 const SAVE_FAILED =
@@ -55,15 +55,26 @@ export function useFood(repository: FoodRepository) {
       id: before?.id ?? createId(),
       updatedAt: stamp(),
     };
-    const message = { text: `${item.name} gespeichert`, undo: { id: item.id, before } };
+    const message = { text: `${item.name} gespeichert`, undo: [{ id: item.id, before }] };
     return before ? replace(item, message) : commit([...items, item], message);
+  }
+
+  function addAll(drafts: FoodDraft[]) {
+    const added = drafts.map((draft) => ({ ...draft, id: createId(), updatedAt: stamp() }));
+    return commit([...items, ...added], {
+      text:
+        added.length === 1
+          ? `${added[0].name} gespeichert`
+          : `${added.length} Lebensmittel gespeichert`,
+      undo: added.map(({ id }) => ({ id, before: null })),
+    });
   }
 
   function finish(item: FoodItem, outcome: Outcome) {
     const verb = outcome === 'used' ? 'aufgebraucht' : 'weggeworfen';
     return replace(
       { ...item, outcome, updatedAt: stamp() },
-      { text: `${item.name} ${verb}`, undo: { id: item.id, before: item } },
+      { text: `${item.name} ${verb}`, undo: [{ id: item.id, before: item }] },
     );
   }
 
@@ -75,14 +86,16 @@ export function useFood(repository: FoodRepository) {
 
   function undo() {
     if (!notice?.undo) return;
-    const { id, before } = notice.undo;
-    if (before) replace({ ...before, updatedAt: stamp() }, null);
-    else
-      commit(
-        items.filter((item) => item.id !== id),
-        null,
-      );
+    const changes = new Map(notice.undo.map(({ id, before }) => [id, before]));
+    commit(
+      items.flatMap((item) => {
+        const before = changes.get(item.id);
+        if (before === undefined) return [item];
+        return before ? [{ ...before, updatedAt: stamp() }] : [];
+      }),
+      null,
+    );
   }
 
-  return { items, notice, save, finish, step, undo, dismissNotice: () => setNotice(null) };
+  return { items, notice, save, addAll, finish, step, undo, dismissNotice: () => setNotice(null) };
 }

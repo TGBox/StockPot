@@ -41,6 +41,9 @@ Veröffentlicht wird der Branch `gh-pages` unter <https://tgbox.github.io/StockP
 
 - **Heute:** zeigt, was zuerst gegessen werden sollte.
 - **Vorrat:** Lebensmittel eintragen, ändern, suchen und nach Ort filtern.
+- **Kassenzettel:** fotografieren, erkannte Lebensmittel prüfen und gesammelt übernehmen. Die
+  Texterkennung (Tesseract) läuft auf dem Gerät, das Foto wird nicht hochgeladen. Beim ersten Zettel
+  werden dafür einmalig etwa 5 MB geladen.
 - **Aussehen:** sechs Themes, jeweils hell, dunkel oder passend zum Gerät.
 - Als App installierbar und ohne Netz nutzbar.
 
@@ -55,6 +58,7 @@ StockPot/
 │   ├── components/   Oberfläche
 │   ├── domain/       Regeln für Lebensmittel und Datum, ohne React
 │   ├── hooks/        Zustand der App
+│   ├── ocr/          Texterkennung für Kassenzettel
 │   ├── storage/      Speicherung, hier lässt sich später ein Abgleich ergänzen
 │   ├── App.tsx
 │   ├── themes.css    Farben, Schriften und Ecken je Theme

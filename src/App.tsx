@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
+import { AddChoice } from './components/AddChoice';
 import { AppearancePicker } from './components/AppearancePicker';
 import { Dialog } from './components/Dialog';
 import { FoodForm } from './components/FoodForm';
 import { Navigation, type Page } from './components/Navigation';
+import { ReceiptScan } from './components/ReceiptScan';
 import { StockPage } from './components/StockPage';
 import { Toast } from './components/Toast';
 import { TodayPage } from './components/TodayPage';
@@ -12,7 +14,12 @@ import { useFood } from './hooks/useFood';
 import { useToday } from './hooks/useToday';
 import type { FoodRepository } from './storage/foodRepository';
 
-type OpenDialog = { kind: 'food'; item?: FoodItem } | { kind: 'appearance' } | null;
+type OpenDialog =
+  | { kind: 'add' }
+  | { kind: 'receipt'; photo: File }
+  | { kind: 'food'; item?: FoodItem }
+  | { kind: 'appearance' }
+  | null;
 
 export default function App({ repository }: { repository: FoodRepository }) {
   const [page, setPage] = useState<Page>('today');
@@ -26,7 +33,7 @@ export default function App({ repository }: { repository: FoodRepository }) {
   const pageProps = {
     stock,
     today,
-    onAdd: () => setDialog({ kind: 'food' }),
+    onAdd: () => setDialog({ kind: 'add' }),
     onEdit: (item: FoodItem) => setDialog({ kind: 'food', item }),
     onAppearance: () => setDialog({ kind: 'appearance' }),
   };
@@ -46,6 +53,30 @@ export default function App({ repository }: { repository: FoodRepository }) {
           <StockPage {...pageProps} onStep={food.step} />
         )}
       </main>
+      {dialog?.kind === 'add' && (
+        <Dialog title="Lebensmittel eintragen" onClose={close}>
+          <AddChoice
+            onPhoto={(photo) => setDialog({ kind: 'receipt', photo })}
+            onManual={() => setDialog({ kind: 'food' })}
+          />
+        </Dialog>
+      )}
+      {dialog?.kind === 'receipt' && (
+        <Dialog title="Kassenzettel" onClose={close}>
+          <ReceiptScan
+            key={`${dialog.photo.name}-${dialog.photo.lastModified}`}
+            photo={dialog.photo}
+            today={today}
+            onPhoto={(photo) => setDialog({ kind: 'receipt', photo })}
+            onManual={() => setDialog({ kind: 'food' })}
+            onSave={(drafts) => {
+              const saved = food.addAll(drafts);
+              if (saved) close();
+              return saved;
+            }}
+          />
+        </Dialog>
+      )}
       {dialog?.kind === 'food' && (
         <Dialog
           title={dialog.item ? 'Lebensmittel ändern' : 'Lebensmittel eintragen'}

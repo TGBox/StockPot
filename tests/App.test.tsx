@@ -1,8 +1,15 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
+import { ReadError, readReceipt } from '../src/ocr/readReceipt';
 import { createLocalFoodRepository } from '../src/storage/foodRepository';
+
+// Text recognition needs a real browser; these tests cover what happens around it.
+vi.mock('../src/ocr/readReceipt', async (original) => ({
+  ...(await original<typeof import('../src/ocr/readReceipt')>()),
+  readReceipt: vi.fn(),
+}));
 
 const start = () => render(<App repository={createLocalFoodRepository(localStorage)} />);
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -10,6 +17,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name });
 async function addFood(name: string, estimate = '3 Tage') {
   const user = userEvent.setup();
   await user.click(button('Eintragen'));
+  await user.click(button('Von Hand eintragen'));
   await user.type(screen.getByLabelText('Lebensmittel'), name);
   await user.click(button(estimate));
   await user.click(button('Speichern'));
@@ -35,6 +43,7 @@ describe('App', () => {
     start();
     const user = userEvent.setup();
     await user.click(button('Eintragen'));
+    await user.click(button('Von Hand eintragen'));
     await user.type(screen.getByLabelText('Lebensmittel'), 'Milch');
     await user.click(button('Speichern'));
     expect(screen.getByRole('alert').textContent).toMatch(/wie lange/);
@@ -103,5 +112,52 @@ describe('App', () => {
     );
     await addFood('Milch');
     expect(screen.getByRole('alert').textContent).toMatch(/nicht speichern/);
+  });
+
+  describe('receipt', () => {
+    async function choosePhoto() {
+      const user = userEvent.setup();
+      await user.click(button('Eintragen'));
+      await user.upload(
+        screen.getByLabelText('Foto vom Kassenzettel auswählen'),
+        new File(['x'], 'zettel.jpg', { type: 'image/jpeg' }),
+      );
+      return user;
+    }
+
+    it('adds the checked food of a receipt and takes all of it back with undo', async () => {
+      vi.mocked(readReceipt).mockResolvedValue(
+        'MILCH 1,19\nJOGHURT 0,55 x 4 2,20\nSPÜLMITTEL 0,95',
+      );
+      start();
+      const user = await choosePhoto();
+      const days = (await screen.findAllByLabelText(/^Hält/))[0];
+      await user.clear(days);
+      await user.type(days, '3');
+      await user.click(button('2 Lebensmittel übernehmen'));
+      expect(screen.getByText('2 Lebensmittel gespeichert')).toBeDefined();
+      expect(screen.getByRole('button', { name: 'Milch, noch 3 Tage, geschätzt' })).toBeDefined();
+      expect(screen.queryByText(/Spülmittel/)).toBeNull();
+      await user.click(button('Rückgängig'));
+      expect(screen.getByText(/Dein Vorrat ist noch leer/)).toBeDefined();
+    });
+
+    it('does not save an item without an amount', async () => {
+      vi.mocked(readReceipt).mockResolvedValue('MILCH 1,19');
+      start();
+      const user = await choosePhoto();
+      await user.clear(await screen.findByLabelText(/^Menge/));
+      await user.click(button('1 Lebensmittel übernehmen'));
+      expect(screen.getByRole('alert').textContent).toMatch(/Milch/);
+    });
+
+    it('offers another way when nothing can be read', async () => {
+      vi.mocked(readReceipt).mockRejectedValue(new ReadError('load'));
+      start();
+      const user = await choosePhoto();
+      expect((await screen.findByRole('alert')).textContent).toMatch(/Internetverbindung/);
+      await user.click(button('Von Hand eintragen'));
+      expect(screen.getByLabelText('Lebensmittel')).toBeDefined();
+    });
   });
 });
