@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import type { Plugin } from 'vite';
+import type { Plugin, Rollup } from 'vite';
+import { build } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -44,6 +45,24 @@ function textRecognition(): Plugin {
   };
 }
 
+/** Bundles the script that sends the daily reminders; it runs in GitHub Actions, not in the page. */
+function reminderScript(): Plugin {
+  return {
+    name: 'reminder-script',
+    apply: 'build',
+    async generateBundle() {
+      const result = await build({
+        configFile: false,
+        logLevel: 'warn',
+        publicDir: false,
+        build: { ssr: 'src/reminders/send.ts', target: 'node20', write: false },
+      });
+      const { output } = (Array.isArray(result) ? result[0] : result) as Rollup.RollupOutput;
+      this.emitFile({ type: 'asset', fileName: 'erinnerungen.mjs', source: output[0].code });
+    },
+  };
+}
+
 /**
  * Limits what the page may load and where it may send data, so the token for syncing can only
  * go to GitHub. Left out in development, where Vite needs inline scripts.
@@ -81,10 +100,12 @@ export default defineConfig({
     react(),
     textRecognition(),
     contentSecurityPolicy(),
+    reminderScript(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png'],
       workbox: {
+        importScripts: ['push.js'],
         globPatterns: ['**/*.{js,css,html,woff2,png,ico}'],
         // About 5 MB, so it is only fetched with the first receipt and then kept for offline use.
         globIgnores: ['ocr/**'],

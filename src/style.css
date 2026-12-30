@@ -656,14 +656,19 @@ textarea {
   background: var(--bg);
 }
 
-/* Sync */
+/* Sync and reminders */
 .setup {
   display: grid;
   gap: 12px;
   margin: 0;
   padding-left: 22px;
 }
-.setup a {
+.setup-step {
+  display: grid;
+  gap: 10px;
+}
+.setup a,
+.setup-step a {
   color: var(--accent);
   font-weight: 700;
 }

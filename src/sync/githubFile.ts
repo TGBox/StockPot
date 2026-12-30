@@ -25,16 +25,16 @@ export class SyncError extends Error {
 export class ConflictError extends Error {}
 
 export interface RemoteFile {
-  /** Throws a `SyncError` unless the place is private and can be reached. */
-  check(): Promise<void>;
+  /** Throws a `SyncError` unless the place is private and can be reached. Returns its branch. */
+  check(): Promise<string>;
   /** `null` while there is no file yet. */
   read(): Promise<{ text: string; version: string } | null>;
   /** Replaces the version that was read; throws a `ConflictError` when it is no longer current. */
-  write(text: string, version?: string): Promise<void>;
+  write(text: string, version?: string, message?: string): Promise<void>;
 }
 
 const API = 'https://api.github.com/repos/';
-const FILE = 'stockpot.json';
+const KITCHEN_FILE = 'stockpot.json';
 const TIMEOUT_MS = 20_000;
 
 function toBase64(text: string): string {
@@ -55,7 +55,7 @@ export function parseRepo(input: string): string | null {
   return match && `${match[1]}/${match[2]}`;
 }
 
-export function createGithubFile({ repo, token }: GithubSettings): RemoteFile {
+export function createGithubFile({ repo, token }: GithubSettings, name = KITCHEN_FILE): RemoteFile {
   async function request(path: string, init: RequestInit = {}): Promise<Response> {
     let response: Response;
     try {
@@ -82,11 +82,12 @@ export function createGithubFile({ repo, token }: GithubSettings): RemoteFile {
       const response = await request('');
       if (response.status === 404) throw new SyncError('missing');
       if (!response.ok) throw new SyncError('unknown');
-      const { private: isPrivate } = (await response.json()) as { private: boolean };
-      if (!isPrivate) throw new SyncError('public');
+      const place = (await response.json()) as { private: boolean; default_branch: string };
+      if (!place.private) throw new SyncError('public');
+      return place.default_branch;
     },
     async read() {
-      const response = await request(`/contents/${FILE}`);
+      const response = await request(`/contents/${name}`);
       if (response.status === 404) return null;
       if (!response.ok) throw new SyncError('unknown');
       const file = (await response.json()) as { content: string; encoding: string; sha: string };
@@ -94,11 +95,11 @@ export function createGithubFile({ repo, token }: GithubSettings): RemoteFile {
       if (file.encoding !== 'base64') throw new SyncError('unreadable');
       return { text: fromBase64(file.content), version: file.sha };
     },
-    async write(text, version) {
-      const response = await request(`/contents/${FILE}`, {
+    async write(text, version, message = 'StockPot-Abgleich') {
+      const response = await request(`/contents/${name}`, {
         method: 'PUT',
         body: JSON.stringify({
-          message: 'StockPot-Abgleich',
+          message,
           content: toBase64(text),
           sha: version,
         }),

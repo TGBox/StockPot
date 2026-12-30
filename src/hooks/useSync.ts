@@ -153,5 +153,5 @@ export function useSync(store: KitchenStore, revision: number, onSynced: () => v
     problem,
     needsHelp: problem !== undefined && NEEDS_HELP.includes(problem),
   };
-  return { state, sync, connect, disconnect };
+  return { settings, state, sync, connect, disconnect };
 }

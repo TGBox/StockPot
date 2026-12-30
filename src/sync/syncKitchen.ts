@@ -5,7 +5,7 @@ import { isSameKitchen, mergeKitchens } from './mergeKitchen';
 const FORMAT = 1;
 const ATTEMPTS = 4;
 
-function parseFile(text: string): Kitchen {
+export function parseFile(text: string): Kitchen {
   try {
     const { format, ...tables } = JSON.parse(text) as Record<string, unknown>;
     if (format !== FORMAT) throw new Error('Unknown format');
