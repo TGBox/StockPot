@@ -83,6 +83,72 @@ Posten: 3`;
     ).toEqual(['H-Milch | 1 | Stück', 'Skyr Natur | 1 | Stück', 'Banane | 0.644 | kg']);
   });
 
+  it('keeps the quantity of a deposit away from the item before it', () => {
+    expect(
+      short(`REWE
+12345 Musterstadt
+ENERGY DRINK 3,12 A
+8 Stk x 0, 39
+PFAND 0,25 EURO 2,00 A *
+2 Stk x 0,25
+TABAK CLASSIC 6,75 A *
+SUMME EUR 9,87`),
+    ).toEqual(['Energy Drink | 8 | Stück', 'Tabak Classic | 1 | Stück | no food']);
+  });
+
+  it('works out a count that was not readable from the prices', () => {
+    expect(short('ENERGY DRINK 3,12 A\n& Stk x 0,39\nBROT 2,95 B\ntk x ,25')).toEqual([
+      'Energy Drink | 8 | Stück',
+      'Brot | 1 | Stück',
+    ]);
+  });
+
+  it('copes with misread letters, prices and gaps', () => {
+    expect(
+      short(`Lidl
+12345 Musterstadt
+FÜR
+Breze m. Kase 0,99x 2 1,%A
+Schokobröt chen 0,652x 3 1,95 A
+Pland 0,25 EM 0,25 x 2 0,50 B
+Preis vorteil 0,18
+KAESE SPAETZLE 2,29 8
+Zu janlen 3:0
+Orlie`),
+    ).toEqual([
+      'Breze m. Käse | 2 | Stück',
+      'Schokobrötchen | 3 | Stück',
+      'Käse Spätzle | 1 | Stück',
+    ]);
+  });
+
+  it('reads receipts that print a block for each item', () => {
+    const items = parseReceipt(`Muster GmbH
+12345 Musterstadt
+Betrag 60,00 EUR
+10000001
+Verkäufe: Musterstadt
+2er Geschenkbox
+Geschenkboxen
+6,10 € 2 0,00 € 12,20 €
+10000002
+Verkäufe: Musterstadt
+Bratapfel (700ml, 20% vol.)
+Muster Likör 700ml
+26,90 € 8,97 € 44,83 €
+10000003
+Verkäufe: Musterstadt
+Harte Nuss (700ml, 25% vol.)
+Muster Likör 700ml
+26,90 € i 4,48 € 22,42 €
+Gesamt (brutto): 79,45 €`);
+    expect(items.map(({ name, amount, food, days }) => [name, amount, food, days])).toEqual([
+      ['2er Geschenkbox', 2, false, 7],
+      ['Bratapfel', 2, true, 730],
+      ['Harte Nuss', 1, true, 730],
+    ]);
+  });
+
   it('leaves out short words that were hardly readable', () => {
     const words = [
       ['8', 24],
@@ -96,6 +162,14 @@ Posten: 3`;
     expect(joinWords(words.map(([text, confidence]) => ({ text, confidence })))).toBe(
       'SCHINKEN GEKOCHT 1KG 2,49',
     );
+  });
+
+  it('keeps prices and counts that were hardly readable', () => {
+    const words = ['Brezel', '0,99', 'x', '2', '|', '1,98'].map((text) => ({
+      text,
+      confidence: text === '2' ? 90 : 10,
+    }));
+    expect(joinWords(words)).toBe('Brezel 0,99 x 2 1,98');
   });
 
   it('keeps items that start with the name of the store', () => {
@@ -120,6 +194,9 @@ describe('shelfLifeOf', () => {
     ['Süßkartoffeln', 21, 'pantry'],
     ['Basmati Reis', 365, 'pantry'],
     ['Eisbergsalat', 4, 'fridge'],
+    ['Schokobrötchen', 2, 'pantry'],
+    ['Brezel m. Käse', 2, 'pantry'],
+    ['Leberkäse', 7, 'fridge'],
   ])('knows %s', (name, days, place) => {
     expect(shelfLifeOf(name)).toEqual({ days, place, known: true });
   });
