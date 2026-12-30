@@ -15,6 +15,8 @@ export function tidyIngredient(line: string): string {
       // "Zwiebel(n)", "Zehe/n"
       .replace(/(\p{L})(?:\((?:e?n|er?|s)\)|\/(?:e?n|er?|s)(?!\p{L}))/gu, '$1')
       .replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2')
+      // "500 g + 1 EL Mehl": the second amount is only a bit for the work surface.
+      .replace(/^([\d.,]+ ?\p{L}+\.?) (?:\+|und) [\d.,/½¼¾]+ (?:EL|TL|g|ml) /u, '$1 ')
       .replace(/^(\d+)\s+(\d)\s*[/⁄]\s*(\d)/, (_, whole: string, top: string, bottom: string) =>
         String(Math.round((Number(whole) + Number(top) / Number(bottom)) * 100) / 100),
       )
