@@ -13,6 +13,8 @@ interface Props {
   cooked: Set<IsoDate>;
   /** What the planned meals still need. */
   gaps: ShoppingGaps;
+  /** Opens the suggestion for the days that are still free. */
+  onSuggest: () => void;
   onNew: () => void;
   onImport: () => void;
   onSamples: () => void;
@@ -78,8 +80,13 @@ export function RecipesPage(props: Props) {
                 );
               })}
             </ul>
+            {meals.size < 7 && (
+              <button type="button" className="button secondary" onClick={props.onSuggest}>
+                {meals.size === 0 ? 'Woche vorschlagen' : 'Freie Tage füllen'}
+              </button>
+            )}
             {meals.size === 0 ? (
-              <p className="muted">Öffne ein Rezept und wähl einen Tag dafür aus.</p>
+              <p className="muted">Oder öffne ein Rezept und wähl selbst einen Tag dafür aus.</p>
             ) : missing > 0 ? (
               <button type="button" className="button" onClick={() => props.onShop(gaps)}>
                 {missing === 1 ? '1 fehlende Zutat' : `${missing} fehlende Zutaten`} auf die

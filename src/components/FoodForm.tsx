@@ -1,15 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import { addDays, isIsoDate, type IsoDate } from '../domain/dates';
 import {
-  PLACE_LABELS,
-  PLACES,
+  STORAGE_LABELS,
+  storageOf,
+  STORAGES,
   UNITS,
   type FoodDraft,
   type FoodItem,
   type Outcome,
+  type Storage,
   type Unit,
 } from '../domain/food';
-import { canOpen, openFood } from '../domain/opening';
+import { freezeFood, thawFood } from '../domain/freezing';
+import { openFood } from '../domain/opening';
+import { priceOf, valueOf } from '../domain/prices';
+import { FoodActions } from './FoodActions';
 import { Segments } from './Segments';
 
 interface Props {
@@ -24,9 +29,14 @@ interface Props {
   /** Only needed for an existing entry. */
   onFinish?: (outcome: Outcome) => void;
   onOpen?: () => void;
+  onFreeze?: () => void;
+  onThaw?: () => void;
 }
 
-const PLACE_OPTIONS = PLACES.map((id) => ({ id, name: PLACE_LABELS[id] }));
+const PLACE_OPTIONS = STORAGES.map((id) => ({ id, name: STORAGE_LABELS[id] }));
+/** As the value of a number field, or empty when unknown. */
+const toPriceText = (food: Pick<FoodDraft, 'amount' | 'unit' | 'price'>) =>
+  valueOf(food)?.toFixed(2) ?? '';
 const ESTIMATES = [
   { label: '3 Tage', days: 3 },
   { label: '1 Woche', days: 7 },
@@ -34,7 +44,7 @@ const ESTIMATES = [
   { label: '1 Jahr', days: 365 },
 ];
 
-export function FoodForm({ item, draft, intro, today, onSave, onFinish, onOpen }: Props) {
+export function FoodForm({ item, draft, intro, today, onSave, ...actions }: Props) {
   const start = item ?? draft;
   const [name, setName] = useState(start?.name ?? '');
   const [amount, setAmount] = useState(String(start?.amount ?? 1));
@@ -43,6 +53,10 @@ export function FoodForm({ item, draft, intro, today, onSave, onFinish, onOpen }
   const [bestBefore, setBestBefore] = useState(start?.bestBefore ?? '');
   const [estimated, setEstimated] = useState(start?.estimated ?? false);
   const [opened, setOpened] = useState(item?.opened);
+  const [frozen, setFrozen] = useState(start?.frozen);
+  const [thawed, setThawed] = useState(start?.thawed);
+  /** Missing until someone changes it, so an exact price is not replaced by a rounded one. */
+  const [typedPrice, setTypedPrice] = useState<string>();
   const [openedOn, setOpenedOn] = useState(item?.opened?.on ?? '');
   const [error, setError] = useState('');
 
@@ -57,6 +71,44 @@ export function FoodForm({ item, draft, intro, today, onSave, onFinish, onOpen }
     setOpened(redated.opened);
     setBestBefore(redated.bestBefore);
     setEstimated(redated.estimated);
+  }
+
+  const leftover = start?.leftover;
+  // The price follows the amount, until the food is counted in another unit.
+  const priceText =
+    typedPrice ??
+    (start
+      ? toPriceText({ ...start, amount: unit === start.unit ? Number(amount) : start.amount })
+      : '');
+
+  function changeStorage(next: Storage) {
+    const current: FoodDraft = {
+      name,
+      amount: 1,
+      unit,
+      place,
+      bestBefore,
+      estimated,
+      opened,
+      frozen,
+      thawed,
+      leftover,
+    };
+    if (next === storageOf(current)) return;
+    if (next !== 'freezer' && !frozen) return setPlace(next);
+    const moved =
+      next === 'freezer'
+        ? freezeFood(current, today)
+        : { ...thawFood(current, today), place: next };
+    // Without an earlier date nobody knows how long it keeps outside the freezer.
+    const isUnknown = next !== 'freezer' && !frozen?.before && frozen?.on === today;
+    setPlace(moved.place);
+    setBestBefore(isUnknown ? '' : moved.bestBefore);
+    setEstimated(!isUnknown && moved.estimated);
+    setOpened(moved.opened);
+    setOpenedOn(moved.opened?.on ?? '');
+    setFrozen(moved.frozen);
+    setThawed(isUnknown ? undefined : moved.thawed);
   }
 
   function close() {
@@ -78,7 +130,20 @@ export function FoodForm({ item, draft, intro, today, onSave, onFinish, onOpen }
         'Gib an, wann du das Lebensmittel geöffnet hast. Der Tag darf nicht in der Zukunft liegen.',
       );
     }
-    const saved = { name: name.trim(), amount: parsed, unit, place, bestBefore, estimated, opened };
+    const isSamePrice = typedPrice === undefined && unit === start?.unit;
+    const saved: FoodDraft = {
+      name: name.trim(),
+      amount: parsed,
+      unit,
+      place,
+      bestBefore,
+      estimated,
+      opened,
+      frozen,
+      thawed,
+      leftover,
+      price: isSamePrice ? start?.price : priceOf(Number(priceText), parsed, unit),
+    };
     if (!onSave(saved)) {
       setError(
         'Der Browser konnte nicht speichern. Gib Speicherplatz frei und versuch es noch einmal.',
@@ -90,18 +155,8 @@ export function FoodForm({ item, draft, intro, today, onSave, onFinish, onOpen }
     <form className="food-form" onSubmit={submit} noValidate>
       {intro && <p className="wide">{intro}</p>}
       {item && (
-        <div className="wide actions">
-          {canOpen(item) && (
-            <button type="button" className="button wide-action" onClick={onOpen}>
-              Geöffnet
-            </button>
-          )}
-          <button type="button" className="button secondary" onClick={() => onFinish?.('used')}>
-            Aufgebraucht
-          </button>
-          <button type="button" className="button secondary" onClick={() => onFinish?.('wasted')}>
-            Weggeworfen
-          </button>
+        <div className="wide">
+          <FoodActions item={item} today={today} {...actions} />
         </div>
       )}
       <label className="wide">
@@ -129,7 +184,9 @@ export function FoodForm({ item, draft, intro, today, onSave, onFinish, onOpen }
         Einheit
         <select value={unit} onChange={(event) => setUnit(event.target.value as Unit)}>
           {UNITS.map((option) => (
-            <option key={option}>{option}</option>
+            <option key={option} value={option}>
+              {leftover && option === 'Stück' ? 'Portion' : option}
+            </option>
           ))}
         </select>
       </label>
@@ -189,8 +246,26 @@ export function FoodForm({ item, draft, intro, today, onSave, onFinish, onOpen }
         </p>
       )}
       <div className="wide">
-        <Segments label="Ort" options={PLACE_OPTIONS} value={place} onChange={setPlace} />
+        <Segments
+          label="Ort"
+          options={PLACE_OPTIONS}
+          value={storageOf({ place, frozen })}
+          onChange={changeStorage}
+        />
       </div>
+      {!leftover && (
+        <label className="wide">
+          Preis in Euro, falls bekannt
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            value={priceText}
+            onChange={(event) => setTypedPrice(event.target.value)}
+          />
+        </label>
+      )}
       {error && (
         <p className="wide error" role="alert">
           {error}

@@ -3,17 +3,18 @@ import { daysBetween, type IsoDate } from '../domain/dates';
 import {
   expiryLabel,
   formatAmount,
-  PLACE_LABELS,
   shortDaysLabel,
   splitByUrgency,
+  STORAGE_LABELS,
+  storageOf,
   urgencyOf,
   type FoodItem,
   type Outcome,
 } from '../domain/food';
 import { artFor } from '../domain/foodArt';
-import { canOpen } from '../domain/opening';
 import { readyLabel, type CheckedRecipe } from '../domain/recipes';
 import type { ShoppingItem } from '../domain/shopping';
+import { FoodActions } from './FoodActions';
 import { FoodArt } from './FoodArt';
 import { FoodRow } from './FoodRow';
 import { Icon } from './Icon';
@@ -37,6 +38,8 @@ interface Props {
   onEdit: (item: FoodItem) => void;
   onFinish: (item: FoodItem, outcome: Outcome) => void;
   onOpen: (item: FoodItem) => void;
+  onFreeze: (item: FoodItem) => void;
+  onThaw: (item: FoodItem) => void;
   onSettings: () => void;
 }
 
@@ -56,6 +59,8 @@ export function TodayPage({
   onEdit,
   onFinish,
   onOpen,
+  onFreeze,
+  onThaw,
   onSettings,
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -102,31 +107,18 @@ export function TodayPage({
               <div>
                 <h2>{selected.name}</h2>
                 <p className="muted">
-                  {formatAmount(selected)} im {PLACE_LABELS[selected.place]},{' '}
+                  {formatAmount(selected)} im {STORAGE_LABELS[storageOf(selected)]},{' '}
                   {expiryLabel(selected, today)}
                 </p>
               </div>
-              <div className="actions">
-                {canOpen(selected) && (
-                  <button
-                    type="button"
-                    className="button secondary wide-action"
-                    onClick={() => onOpen(selected)}
-                  >
-                    Geöffnet
-                  </button>
-                )}
-                <button type="button" className="button" onClick={() => onFinish(selected, 'used')}>
-                  Aufgebraucht
-                </button>
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={() => onFinish(selected, 'wasted')}
-                >
-                  Weggeworfen
-                </button>
-              </div>
+              <FoodActions
+                item={selected}
+                today={today}
+                onOpen={() => onOpen(selected)}
+                onFreeze={() => onFreeze(selected)}
+                onThaw={() => onThaw(selected)}
+                onFinish={(outcome) => onFinish(selected, outcome)}
+              />
             </div>
           </>
         ) : (

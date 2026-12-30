@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { addDays, type IsoDate } from '../domain/dates';
 import type { FoodItem } from '../domain/food';
 import { artFor } from '../domain/foodArt';
+import { formatMoney } from '../domain/prices';
 import { ENOUGH_FOOD, PERIODS, wasteStats, type WastedFood } from '../domain/waste';
 import { FoodArt } from './FoodArt';
 import { Segments } from './Segments';
@@ -11,14 +12,18 @@ interface Props {
   today: IsoDate;
 }
 
-function describe({ wasted, total, opened }: WastedFood): string {
-  const count = `${wasted} von ${total} weggeworfen`;
-  return opened ? `${count}, davon ${opened} angebrochen` : count;
+function describe({ wasted, total, opened, lost }: WastedFood): string {
+  let text = `${wasted} von ${total} weggeworfen`;
+  if (opened) text += `, davon ${opened} angebrochen`;
+  return lost ? `${text}, ${formatMoney(lost)}` : text;
 }
 
 export function WastePanel({ food, today }: Props) {
   const [period, setPeriod] = useState<(typeof PERIODS)[number]['id']>('30');
-  const { used, wasted, foods } = wasteStats(food, addDays(today, 1 - Number(period)));
+  const { used, wasted, lost, priced, foods } = wasteStats(
+    food,
+    addDays(today, 1 - Number(period)),
+  );
   const total = used + wasted;
 
   return (
@@ -40,6 +45,23 @@ export function WastePanel({ food, today }: Props) {
           <p className="muted">
             {wasted} weggeworfen, {used} aufgebraucht
           </p>
+          {wasted > 0 && (
+            <p>
+              {priced > 0 ? (
+                <>
+                  Im Müll gelandet: <b>{formatMoney(lost)}</b>
+                </>
+              ) : (
+                'Wie viel Geld das war, siehst du bei Lebensmitteln mit Preis. Der Kassenzettel-Scan trägt ihn ein.'
+              )}
+              {priced > 0 && priced < wasted && (
+                <span className="muted">
+                  {' '}
+                  (bei {wasted - priced} von {wasted} fehlt der Preis)
+                </span>
+              )}
+            </p>
+          )}
           {total < ENOUGH_FOOD && (
             <p className="muted">
               Das ist noch wenig. Nach ein paar Wochen sagt der Anteil mehr aus.

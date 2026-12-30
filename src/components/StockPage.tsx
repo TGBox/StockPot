@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import type { IsoDate } from '../domain/dates';
-import { PLACE_LABELS, PLACES, searchStock, type FoodItem, type Place } from '../domain/food';
+import {
+  searchStock,
+  STORAGE_LABELS,
+  storageOf,
+  STORAGES,
+  type FoodItem,
+  type Storage,
+} from '../domain/food';
 import { FoodRow } from './FoodRow';
 import { Icon } from './Icon';
 import { Segments } from './Segments';
@@ -18,16 +25,16 @@ interface Props {
 
 const FILTERS = [
   { id: 'all', name: 'Alle' },
-  ...PLACES.map((id) => ({ id, name: PLACE_LABELS[id] })),
+  ...STORAGES.map((id) => ({ id, name: STORAGE_LABELS[id] })),
 ] as const;
 
 export function StockPage(props: Props) {
   const { stock, today, onAdd, onEdit, onStep } = props;
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Place | 'all'>('all');
+  const [filter, setFilter] = useState<Storage | 'all'>('all');
   const hits = searchStock(stock, query);
-  const groups = PLACES.filter((place) => filter === 'all' || filter === place)
-    .map((place) => ({ place, items: hits.filter((item) => item.place === place) }))
+  const groups = STORAGES.filter((storage) => filter === 'all' || filter === storage)
+    .map((storage) => ({ storage, items: hits.filter((item) => storageOf(item) === storage) }))
     .filter(({ items }) => items.length > 0);
 
   return (
@@ -68,9 +75,9 @@ export function StockPage(props: Props) {
           </button>
           <Segments label="Ort" options={FILTERS} value={filter} onChange={setFilter} />
           <div className="groups">
-            {groups.map(({ place, items }) => (
-              <section key={place}>
-                <h2>{PLACE_LABELS[place]}</h2>
+            {groups.map(({ storage, items }) => (
+              <section key={storage}>
+                <h2>{STORAGE_LABELS[storage]}</h2>
                 <ul className="food-list">
                   {items.map((item) => (
                     <FoodRow

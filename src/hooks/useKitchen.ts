@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { applyUsage, type Usage } from '../domain/cooking';
 import type { IsoDate } from '../domain/dates';
-import { stepAmount, type FoodDraft, type FoodItem, type Outcome } from '../domain/food';
+import {
+  formatAmount,
+  stepAmount,
+  type FoodDraft,
+  type FoodItem,
+  type Outcome,
+} from '../domain/food';
+import { freezeFood, freezingText, thawOne } from '../domain/freezing';
 import { openedText, openOne } from '../domain/opening';
 import { SAMPLE_RECIPES, type Recipe, type RecipeDraft, type PlannedMeal } from '../domain/recipes';
 import {
@@ -180,6 +187,23 @@ export function useKitchen(store: KitchenStore) {
     );
   }
 
+  /** Freezes the whole entry; what was opened before is not worth remembering. */
+  function freeze(item: FoodItem, today: IsoDate) {
+    const frozen = freezeFood(item, today);
+    return commit({ food: [frozen] }, freezingText(frozen, today));
+  }
+
+  /** Thaws one portion or package; others of the same entry stay frozen. */
+  function thaw(item: FoodItem, today: IsoDate) {
+    const { thawed, rest } = thawOne(item, today);
+    return commit(
+      { food: rest ? [rest, withId(thawed)] : [thawed] },
+      thawed.thawed
+        ? freezingText(thawed, today)
+        : `${item.name} ist wieder wie vor dem Einfrieren`,
+    );
+  }
+
   function stepFood(item: FoodItem, direction: 1 | -1) {
     const amount = stepAmount(item, direction);
     if (amount === 0) finishFood(item, 'used');
@@ -217,11 +241,25 @@ export function useKitchen(store: KitchenStore) {
     );
   }
 
-  /** Takes what was used and thrown away out of the stock and ticks off the planned meal. */
-  function cook(recipe: Recipe, usages: Usage[], meal?: PlannedMeal) {
+  const planMeals = (meals: { date: IsoDate; recipeId: string }[]) =>
+    commit(
+      { plan: meals.map(({ date, recipeId }) => ({ id: date, recipeId })) },
+      meals.length === 1 ? '1 Essen eingeplant' : `${meals.length} Essen eingeplant`,
+    );
+
+  /**
+   * Takes what was used and thrown away out of the stock, ticks off the planned meal and stores
+   * the portions that are left.
+   */
+  function cook(recipe: Recipe, usages: Usage[], meal?: PlannedMeal, leftover?: FoodDraft) {
     return commit(
-      { food: applyUsage(usages), ...(meal && { plan: [{ ...meal, cooked: true }] }) },
-      `${recipe.name} gekocht`,
+      {
+        food: [...applyUsage(usages), ...(leftover ? [withId(leftover)] : [])],
+        ...(meal && { plan: [{ ...meal, cooked: true }] }),
+      },
+      leftover
+        ? `${recipe.name} gekocht, ${formatAmount(leftover)} übrig`
+        : `${recipe.name} gekocht`,
     );
   }
 
@@ -274,12 +312,15 @@ export function useKitchen(store: KitchenStore) {
     stockUp,
     finishFood,
     openFood,
+    freeze,
+    thaw,
     stepFood,
     addRecipe,
     addSamples,
     changeRecipe,
     deleteRecipe,
     planMeal,
+    planMeals,
     cook,
     addShopping,
     shopFor,

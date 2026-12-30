@@ -1,8 +1,8 @@
-import type { Place } from './food';
+import type { Storage } from './food';
 
 export interface ShelfLife {
   days: number;
-  place: Place;
+  place: Storage;
   /** False when nothing is known about the food and the values are only a cautious start. */
   known: boolean;
 }
@@ -11,8 +11,8 @@ export interface ShelfLife {
  * Rough times for unopened food, on the short side so nothing is found too late.
  * First match wins, so specific words come before general ones.
  */
-const RULES: [RegExp, days: number, Place][] = [
-  [/tiefkühl|\btk\b|gefroren|\beis\b|eiscreme|pommes/, 90, 'fridge'],
+const RULES: [RegExp, days: number, Storage][] = [
+  [/tiefkühl|\btk\b|gefroren|\beis\b|eiscreme|pommes/, 90, 'freezer'],
   [/r[öo]tchen|baguette|croissant|breze|pizza.?snack/, 2, 'pantry'],
   [/likör|wodka|whisk|\brum\b|\bgin\b|moonshine|% ?vol/, 730, 'pantry'],
   [/h-milch|haltbare|hafer.?(drink|milch)|(soja|mandel|reis).?(drink|milch)/, 60, 'pantry'],

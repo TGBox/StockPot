@@ -225,7 +225,8 @@ export interface Availability {
 
 /** Looks an ingredient up in the stock, which is sorted by date. */
 export function availabilityOf(ingredient: Ingredient, stock: FoodItem[]): Availability {
-  const food = stock.filter((item) => isSameFood(ingredient.name, item.name));
+  // A cooked spinach pasta is no spinach.
+  const food = stock.filter((item) => !item.leftover && isSameFood(ingredient.name, item.name));
   if (food.length === 0) {
     return ALWAYS_THERE.test(ingredient.name)
       ? { state: 'there', food }

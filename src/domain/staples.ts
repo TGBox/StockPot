@@ -42,7 +42,10 @@ const toComparable = (amount: number, unit: string) =>
   COUNTED.includes(unit) ? { amount, unit: 'Stück' } : toBase(amount, unit);
 
 const foodFor = (staple: Staple, stock: FoodItem[]) =>
-  stock.filter((item) => !item.outcome && !item.deleted && isSameFood(staple.name, item.name));
+  stock.filter(
+    (item) =>
+      !item.outcome && !item.deleted && !item.leftover && isSameFood(staple.name, item.name),
+  );
 
 /** What has to be bought to have enough again; `null` while there is enough. */
 export function needOf(staple: Staple, stock: FoodItem[]): Ingredient | null {

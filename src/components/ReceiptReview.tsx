@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { addDays, type IsoDate } from '../domain/dates';
-import { PLACE_LABELS, type FoodDraft } from '../domain/food';
+import { STORAGE_LABELS, STORAGES, type FoodDraft } from '../domain/food';
+import { frozenLifeOf, storeIn } from '../domain/freezing';
+import { priceOf } from '../domain/prices';
 import type { ReceiptItem } from '../domain/receipt';
 
 interface Props {
@@ -11,11 +13,12 @@ interface Props {
   onSave: (drafts: FoodDraft[]) => boolean;
 }
 
-interface Row extends Omit<ReceiptItem, 'amount' | 'days'> {
+interface Row extends Omit<ReceiptItem, 'amount' | 'days' | 'price'> {
   checked: boolean;
   /** Kept as typed, so a field can be empty while someone edits it. */
   amount: string;
   days: string;
+  price: string;
 }
 
 const isComplete = (row: Row) =>
@@ -28,13 +31,25 @@ export function ReceiptReview({ intro, items, today, onSave }: Props) {
       checked: item.food,
       amount: String(item.amount),
       days: String(item.days),
+      price: item.price?.toFixed(2) ?? '',
     })),
   );
+  const hasPrices = items.some((item) => item.price !== undefined);
   const [error, setError] = useState('');
   const chosen = rows.filter((row) => row.checked);
 
   const change = (index: number, part: Partial<Row>) =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...part } : row)));
+
+  /** Goes on to the next place; the freezer makes food last longer. */
+  function changePlace(index: number) {
+    const row = rows[index];
+    const place = STORAGES[(STORAGES.indexOf(row.place) + 1) % STORAGES.length];
+    let { days } = row;
+    if (place === 'freezer') days = String(Math.max(Number(days), frozenLifeOf(row).frozen));
+    else if (row.place === 'freezer') days = String(items[index].days);
+    change(index, { place, days });
+  }
 
   function save() {
     const incomplete = chosen.find((row) => !isComplete(row));
@@ -43,14 +58,18 @@ export function ReceiptReview({ intro, items, today, onSave }: Props) {
         `Bei „${incomplete.name.trim() || incomplete.raw}“ fehlt der Name, die Menge oder die Haltbarkeit.`,
       );
     }
-    const drafts = chosen.map((row) => ({
-      name: row.name.trim(),
-      amount: Number(row.amount),
-      unit: row.unit,
-      place: row.place,
-      bestBefore: addDays(today, Number(row.days)),
-      estimated: true,
-    }));
+    const drafts = chosen.map((row) => {
+      const amount = Number(row.amount);
+      const draft = {
+        name: row.name.trim(),
+        amount,
+        unit: row.unit,
+        bestBefore: addDays(today, Number(row.days)),
+        estimated: true,
+        price: priceOf(Number(row.price), amount, row.unit),
+      };
+      return storeIn(draft, row.place, today);
+    });
     if (!onSave(drafts)) {
       setError(
         'Der Browser konnte nicht speichern. Gib Speicherplatz frei und versuch es noch einmal.',
@@ -104,15 +123,27 @@ export function ReceiptReview({ intro, items, today, onSave }: Props) {
                   />
                   Tage
                 </label>
+                {hasPrices && (
+                  <label>
+                    Preis
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="any"
+                      value={row.price}
+                      onChange={(event) => change(index, { price: event.target.value })}
+                    />
+                    €
+                  </label>
+                )}
                 <button
                   type="button"
                   className="chip"
-                  aria-label={`${row.name}: ${PLACE_LABELS[row.place]}, Ort wechseln`}
-                  onClick={() =>
-                    change(index, { place: row.place === 'fridge' ? 'pantry' : 'fridge' })
-                  }
+                  aria-label={`${row.name}: ${STORAGE_LABELS[row.place]}, Ort wechseln`}
+                  onClick={() => changePlace(index)}
                 >
-                  {PLACE_LABELS[row.place]}
+                  {STORAGE_LABELS[row.place]}
                 </button>
                 {!row.known && <span className="warn">Haltbarkeit bitte prüfen</span>}
               </div>

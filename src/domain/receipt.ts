@@ -9,6 +9,8 @@ export interface ReceiptItem extends ShelfLife {
   unit: Unit;
   /** False for things like kitchen roll, which do not belong into the stock. */
   food: boolean;
+  /** For the whole amount, as printed; discounts on a line of their own are not included. */
+  price?: number;
 }
 
 interface Quantity {
@@ -201,7 +203,7 @@ function fits(quantity: Quantity, item?: Line): boolean | undefined {
   return Math.abs(quantity.amount * quantity.each - item.price) < 0.02;
 }
 
-function toItem({ raw, text, quantity }: Pick<ItemLine, 'raw' | 'text' | 'quantity'>): ReceiptItem {
+function toItem({ raw, text, price, quantity }: Omit<ItemLine, 'kind'>): ReceiptItem {
   const name = tidyName(text);
   return {
     raw,
@@ -209,6 +211,7 @@ function toItem({ raw, text, quantity }: Pick<ItemLine, 'raw' | 'text' | 'quanti
     amount: quantity?.amount ?? 1,
     unit: quantity?.unit ?? 'Stück',
     food: isFood(name),
+    ...(price && { price }),
     ...shelfLifeOf(name),
   };
 }
@@ -237,7 +240,12 @@ function parseBlocks(lines: string[]): ReceiptItem[] {
       : (countFrom({ unit: 'Stück', each }, total + discount) ?? 1);
     const text = raw.replace(/\s*(?:[([]|\d{2,4}\s?m[l1]\b|\d+\s?%).*$/i, '');
     return {
-      ...toItem({ raw, text, quantity: { amount: Math.max(1, amount), unit: 'Stück' } }),
+      ...toItem({
+        raw,
+        text,
+        price: prices[2],
+        quantity: { amount: Math.max(1, amount), unit: 'Stück' },
+      }),
       // The group and the alcohol tell more than a name like "Bratapfel".
       ...shelfLifeOf(texts.join(' ')),
     };

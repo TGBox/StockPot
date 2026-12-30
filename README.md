@@ -47,12 +47,20 @@ Veröffentlicht wird der Branch `gh-pages` unter <https://tgbox.github.io/StockP
 - **Geöffnet:** ein Tipp verkürzt die Haltbarkeit passend zum Lebensmittel, zum Beispiel bei Milch auf
   drei Tage. Bei mehreren Packungen wird nur eine geöffnet. Die Tage sind vorsichtige Richtwerte
   (`src/domain/opening.ts`), die Angabe auf der Packung geht vor.
+- **Gefrierfach:** „Einfrieren“ verlängert die Haltbarkeit, „Auftauen“ verkürzt sie wieder, bei mehreren
+  Packungen oder Portionen für eine davon. Auch das sind vorsichtige Richtwerte
+  (`src/domain/freezing.ts`).
+- **Reste:** nach dem Kochen übrige Portionen in den Kühlschrank (3 Tage) oder ins Gefrierfach legen.
 - **Barcode:** einzelne Produkte mit der Kamera, einem Foto oder der Nummer eintragen. Gelesen wird auf
   dem Gerät, nur die Nummer geht an [Open Food Facts](https://de.openfoodfacts.org) (Daten unter ODbL).
   Unbekannte Produkte merkt sich StockPot unter dem eingegebenen Namen.
-- **Wegwerf-Statistik:** zeigt im Vorrat, welcher Anteil weggeworfen wurde und was am häufigsten.
+- **Wegwerf-Statistik:** zeigt im Vorrat, welcher Anteil weggeworfen wurde, was am häufigsten
+  und wie viel Geld das war. Preise kommen vom Kassenzettel oder von Hand. Rabatte, die dort in einer
+  eigenen Zeile stehen, werden nicht abgezogen.
 - **Rezepte:** speichern, mit dem Vorrat abgleichen und für die nächsten sieben Tage einplanen. „Heute“
   schlägt Rezepte vor, die bald ablaufende Lebensmittel verbrauchen.
+- **Wochenplan-Vorschlag:** füllt die freien Tage mit gespeicherten Rezepten, bald Ablaufendes zuerst.
+  Jeder Tag lässt sich vor dem Übernehmen ändern.
 - **Rezepte aus dem Internet:** Link oder kopierten Text einfügen, prüfen und speichern. Einen Link lädt
   der Dienst [Jina Reader](https://jina.ai/reader), weil Browser fremde Seiten nicht lesen dürfen. Er
   erfährt die Adresse des Rezepts, aber nichts aus dem Vorrat. Text wird auf dem Gerät gelesen.
@@ -79,6 +87,10 @@ Nötig ist je Gerät ein Fine-grained Personal Access Token, der nur für dieses
 „Contents: Read and write“ darf. Er liegt im `localStorage` des Browsers und geht nur an
 `api.github.com`. Andere Seiten unter derselben Adresse (`tgbox.github.io`) könnten ihn lesen,
 deshalb sollten dort nur eigene, vertrauenswürdige Seiten liegen.
+
+Alle Geräte lesen dieselbe Datei, auch solche mit einer älteren Version der App. Neues kommt deshalb nur
+als zusätzliches, optionales Feld dazu. Eingefrorenes behält zum Beispiel den Ort `fridge` oder `pantry`
+und trägt zusätzlich `frozen`, denn einen unbekannten Ort würde eine ältere Version ablehnen.
 
 ## Erinnerungen
 
