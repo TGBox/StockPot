@@ -12,7 +12,7 @@ export interface Usage {
 }
 
 /** Amounts that never use up a package. */
-const SMALL_UNITS = ['EL', 'TL', 'Prise', 'Zehe', 'Scheibe', 'Messerspitze', 'Zweig'];
+const SMALL_UNITS = ['EL', 'TL', 'Prise', 'Zehe', 'Scheibe', 'Messerspitze', 'Zweig', 'Stiel'];
 
 const round = (amount: number) => Math.round(amount * 1000) / 1000;
 
