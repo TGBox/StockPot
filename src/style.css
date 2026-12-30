@@ -491,6 +491,7 @@ dialog::backdrop {
 }
 .receipt-fields input {
   width: 76px;
+  padding: 0 0 0 10px;
 }
 .warn {
   padding: 2px 8px;
@@ -583,7 +584,8 @@ dialog::backdrop {
   .shell {
     flex-direction: row;
   }
-  .phone-only {
+  .phone-only,
+  .photo-button.phone-only {
     display: none;
   }
   .logo {
