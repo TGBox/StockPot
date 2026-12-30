@@ -29,14 +29,32 @@ npm run lint
 npm run format
 ```
 
+Zum Ausprobieren auf dem Handy im selben WLAN: `npm run dev -- --host` starten und die angezeigte
+Netzwerkadresse öffnen. Installation und Offline-Nutzung gehen nur über HTTPS oder `localhost`.
+
+## Funktionen
+
+- **Heute:** zeigt, was zuerst gegessen werden sollte.
+- **Vorrat:** Lebensmittel eintragen, ändern, suchen und nach Ort filtern.
+- **Aussehen:** sechs Themes, jeweils hell, dunkel oder passend zum Gerät.
+- Als App installierbar und ohne Netz nutzbar.
+
+Die Daten liegen nur im Browser des jeweiligen Geräts. Es gibt noch keinen Abgleich zwischen Geräten,
+und wer die Browserdaten löscht, löscht auch den Vorrat.
+
 ## Projektstruktur
+
 ```
 StockPot/
 ├── src/
-│   ├── App.tsx│   ├── main.tsx│   └── style.css
+│   ├── components/   Oberfläche
+│   ├── domain/       Regeln für Lebensmittel und Datum, ohne React
+│   ├── hooks/        Zustand der App
+│   ├── storage/      Speicherung, hier lässt sich später ein Abgleich ergänzen
+│   ├── App.tsx
+│   ├── themes.css    Farben, Schriften und Ecken je Theme
+│   └── style.css
 ├── tests/
-│   └── App.test.tsx├── index.html
-├── package.json
-├── tsconfig.json
+├── public/
 └── vite.config.ts
 ```

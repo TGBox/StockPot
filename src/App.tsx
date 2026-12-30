@@ -1,17 +1,80 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { AppearancePicker } from './components/AppearancePicker';
+import { Dialog } from './components/Dialog';
+import { FoodForm } from './components/FoodForm';
+import { Navigation, type Page } from './components/Navigation';
+import { StockPage } from './components/StockPage';
+import { Toast } from './components/Toast';
+import { TodayPage } from './components/TodayPage';
+import { inStock, type FoodItem } from './domain/food';
+import { useAppearance } from './hooks/useAppearance';
+import { useFood } from './hooks/useFood';
+import { useToday } from './hooks/useToday';
+import type { FoodRepository } from './storage/foodRepository';
 
-export default function App() {
-  const [count, setCount] = useState(0);
+type OpenDialog = { kind: 'food'; item?: FoodItem } | { kind: 'appearance' } | null;
+
+export default function App({ repository }: { repository: FoodRepository }) {
+  const [page, setPage] = useState<Page>('today');
+  const [dialog, setDialog] = useState<OpenDialog>(null);
+  const food = useFood(repository);
+  const today = useToday();
+  const { appearance, dark, change } = useAppearance();
+  const stock = useMemo(() => inStock(food.items), [food.items]);
+
+  const close = () => setDialog(null);
+  const pageProps = {
+    stock,
+    today,
+    onAdd: () => setDialog({ kind: 'food' }),
+    onEdit: (item: FoodItem) => setDialog({ kind: 'food', item }),
+    onAppearance: () => setDialog({ kind: 'appearance' }),
+  };
 
   return (
-    <div className="container">
-      <h1>Willkommen bei StockPot</h1>
-      <p className="subtitle">A Typescript app for keeping track of groceries in the pantry and the fridge.</p>
-      <div className="counter-box">
-        <p>Aktueller Zählerstand: <strong>{count}</strong></p>
-        <button onClick={() => setCount(count + 1)}>
-          Klick mich (+1)
-        </button>
+    <div className="shell">
+      <Navigation
+        page={page}
+        onNavigate={setPage}
+        onAdd={pageProps.onAdd}
+        onAppearance={pageProps.onAppearance}
+      />
+      <main key={page}>
+        {page === 'today' ? (
+          <TodayPage {...pageProps} onFinish={food.finish} />
+        ) : (
+          <StockPage {...pageProps} onStep={food.step} />
+        )}
+      </main>
+      {dialog?.kind === 'food' && (
+        <Dialog
+          title={dialog.item ? 'Lebensmittel ändern' : 'Lebensmittel eintragen'}
+          onClose={close}
+        >
+          <FoodForm
+            item={dialog.item}
+            today={today}
+            onSave={(draft) => {
+              const saved = food.save(draft, dialog.item?.id);
+              if (saved) close();
+              return saved;
+            }}
+            onFinish={(outcome) => {
+              if (dialog.item) food.finish(dialog.item, outcome);
+              close();
+            }}
+          />
+        </Dialog>
+      )}
+      {dialog?.kind === 'appearance' && (
+        <Dialog title="Aussehen" onClose={close}>
+          <AppearancePicker appearance={appearance} dark={dark} onChange={change} />
+        </Dialog>
+      )}
+      <div role="status">
+        {food.notice && !dialog && (
+          <Toast notice={food.notice} onUndo={food.undo} onDismiss={food.dismissNotice} />
+        )}
       </div>
     </div>
   );
