@@ -49,6 +49,8 @@ Veröffentlicht wird der Branch `gh-pages` unter <https://tgbox.github.io/StockP
 - **Gekocht:** Verbrauchtes und weggeworfene Reste in einem Schritt aus dem Vorrat austragen.
 - **Einkauf:** fehlende Zutaten aus Rezepten sammeln, eigene Einträge ergänzen und Gekauftes in den
   Vorrat übernehmen.
+- **Erinnerungen:** eine Benachrichtigung am Morgen, wenn etwas bald abläuft, auch bei geschlossener
+  App. Braucht den Abgleich.
 - **Aussehen:** sechs Themes, jeweils hell, dunkel oder passend zum Gerät.
 - Als App installierbar und ohne Netz nutzbar.
 
@@ -66,6 +68,22 @@ Nötig ist je Gerät ein Fine-grained Personal Access Token, der nur für dieses
 `api.github.com`. Andere Seiten unter derselben Adresse (`tgbox.github.io`) könnten ihn lesen,
 deshalb sollten dort nur eigene, vertrauenswürdige Seiten liegen.
 
+## Erinnerungen
+
+Ein geplanter GitHub-Actions-Workflow im privaten Daten-Repo liest jeden Morgen `stockpot.json` und
+schickt den eingeschalteten Geräten eine verschlüsselte Web-Push-Nachricht. Ein eigener Server ist
+nicht nötig. Einrichten lässt sich das unter „Einstellungen“ und „Erinnerungen“:
+
+- **Je Gerät:** einschalten. Die App trägt das Gerät in `erinnerungen.json` im Daten-Repo ein. Dort
+  liegt auch der Schlüssel, der die Nachrichten signiert.
+- **Einmal:** über den Link in der App `.github/workflows/erinnerungen.yml` anlegen. Der
+  Zugangsschlüssel der App darf das absichtlich nicht selbst. Die Uhrzeit steht in dieser Datei.
+
+Der Workflow lädt bei jedem Lauf `erinnerungen.mjs` von der veröffentlichten App, gebaut aus
+`src/reminders/send.ts`. Nach Änderungen daran genügt also `npm run deploy`. Auf dem iPhone kommen
+Benachrichtigungen nur an, wenn StockPot über „Zum Home-Bildschirm“ installiert ist. GitHub kann den
+täglichen Lauf verzögern und bei hoher Last ausfallen lassen.
+
 ## Projektstruktur
 
 ```
@@ -75,6 +93,7 @@ StockPot/
 │   ├── domain/       Regeln für Lebensmittel und Datum, ohne React
 │   ├── hooks/        Zustand der App
 │   ├── ocr/          Texterkennung für Kassenzettel
+│   ├── reminders/    Erinnerungen: Einrichtung und täglicher Versand
 │   ├── storage/      Speicherung im Browser
 │   ├── sync/         Abgleich über GitHub
 │   ├── App.tsx

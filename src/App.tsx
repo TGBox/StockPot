@@ -10,6 +10,7 @@ import { ReceiptScan } from './components/ReceiptScan';
 import { RecipeDetail } from './components/RecipeDetail';
 import { RecipeForm } from './components/RecipeForm';
 import { RecipesPage } from './components/RecipesPage';
+import { ReminderPanel, reminderSummary } from './components/ReminderPanel';
 import { ShoppingPage } from './components/ShoppingPage';
 import { StockPage } from './components/StockPage';
 import { SyncPanel, syncSummary } from './components/SyncPanel';
@@ -27,6 +28,7 @@ import {
 import { findGaps, toReceiptItems, type ShoppingItem } from './domain/shopping';
 import { useAppearance } from './hooks/useAppearance';
 import { useKitchen } from './hooks/useKitchen';
+import { useReminders } from './hooks/useReminders';
 import { useSync } from './hooks/useSync';
 import { useToday } from './hooks/useToday';
 import type { KitchenStore } from './storage/kitchenStore';
@@ -41,6 +43,7 @@ type OpenDialog =
   | { kind: 'recipeForm'; recipe?: Recipe }
   | { kind: 'settings' }
   | { kind: 'sync' }
+  | { kind: 'reminders' }
   | null;
 
 const BOUGHT_INTRO =
@@ -53,6 +56,7 @@ export default function App({ store }: { store: KitchenStore }) {
   const today = useToday();
   const { appearance, dark, change } = useAppearance();
   const { state: syncState, ...syncing } = useSync(store, kitchen.revision, kitchen.reload);
+  const { state: reminderState, ...reminders } = useReminders(syncing.settings);
 
   const stock = useMemo(() => inStock(kitchen.food), [kitchen.food]);
   const recipes = useMemo(
@@ -263,7 +267,24 @@ export default function App({ store }: { store: KitchenStore }) {
             state={syncState}
             onConnect={syncing.connect}
             onSync={() => void syncing.sync()}
-            onDisconnect={syncing.disconnect}
+            onDisconnect={() => {
+              // The daily job would otherwise go on with food that this device no longer updates.
+              void reminders.disable();
+              syncing.disconnect();
+            }}
+          />
+        </Dialog>
+      )}
+      {dialog?.kind === 'reminders' && (
+        <Dialog title="Erinnerungen" onClose={close}>
+          <ReminderPanel
+            state={reminderState}
+            hasSync={syncState.repo !== undefined}
+            onOpenSync={() => setDialog({ kind: 'sync' })}
+            onRefresh={reminders.refresh}
+            onEnable={reminders.enable}
+            onDisable={reminders.disable}
+            onLeadDays={reminders.changeLeadDays}
           />
         </Dialog>
       )}
@@ -272,6 +293,14 @@ export default function App({ store }: { store: KitchenStore }) {
           <button type="button" className="recipe-card" onClick={() => setDialog({ kind: 'sync' })}>
             <b>Geräte abgleichen</b>
             <span className="muted">{syncSummary(syncState)}</span>
+          </button>
+          <button
+            type="button"
+            className="recipe-card"
+            onClick={() => setDialog({ kind: 'reminders' })}
+          >
+            <b>Erinnerungen</b>
+            <span className="muted">{reminderSummary(reminderState)}</span>
           </button>
           <h3>Aussehen</h3>
           <AppearancePicker appearance={appearance} dark={dark} onChange={change} />

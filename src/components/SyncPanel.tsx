@@ -14,7 +14,7 @@ const NEW_REPO =
 const NEW_TOKEN =
   'https://github.com/settings/personal-access-tokens/new?name=StockPot&expires_in=366&contents=write';
 
-const PROBLEMS: Record<SyncProblem, string> = {
+export const SYNC_PROBLEMS: Record<SyncProblem, string> = {
   offline:
     'GitHub ist gerade nicht erreichbar. Deine Änderungen bleiben hier gespeichert und werden später abgeglichen.',
   busy: 'GitHub nimmt gerade nichts an. StockPot versucht es gleich noch einmal.',
@@ -33,7 +33,7 @@ const PROBLEMS: Record<SyncProblem, string> = {
 
 export function syncSummary({ repo, running, lastSync, problem }: SyncState): string {
   if (!repo) return 'Aus. Dein Vorrat liegt nur auf diesem Gerät.';
-  if (problem) return PROBLEMS[problem];
+  if (problem) return SYNC_PROBLEMS[problem];
   if (running || !lastSync) return 'Wird abgeglichen';
   const time = lastSync.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   return `Zuletzt abgeglichen um ${time} Uhr`;
@@ -61,7 +61,7 @@ export function SyncPanel({ state, onConnect, onSync, onDisconnect }: Props) {
     setError('');
     const problem = await onConnect({ repo: name, token: key });
     setBusy(false);
-    if (problem) setError(PROBLEMS[problem]);
+    if (problem) setError(SYNC_PROBLEMS[problem]);
     else setToken('');
   }
 
