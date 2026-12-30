@@ -71,6 +71,7 @@ describe('isSameFood', () => {
     ['Reis', 'Basmatireis'],
     ['Hackfleisch', 'Gemischtes Hack 500 g'],
     ['Möhren', 'Karotten'],
+    ['Paprikaschote, rote', 'Paprika'],
     ['Olivenöl', 'Öl'],
     ['Rote Linsen', 'Linsen'],
   ])('%s is %s', (wanted, name) => {

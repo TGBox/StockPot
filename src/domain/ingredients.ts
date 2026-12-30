@@ -16,7 +16,7 @@ const UNIT_WORDS: [RegExp, string][] = [
   [/^el$/i, 'EL'],
   [/^tl$/i, 'TL'],
   [/^(?:stk|stück|st)$/i, 'Stück'],
-  [/^(?:pck|pkg|packung|packungen|päckchen)$/i, 'Packung'],
+  [/^(?:pck|pkg|pkt|packung|packungen|päckchen)$/i, 'Packung'],
   [/^dosen?$/i, 'Dose'],
   [/^becher$/i, 'Becher'],
   [/^flaschen?$/i, 'Flasche'],
@@ -30,6 +30,7 @@ const UNIT_WORDS: [RegExp, string][] = [
   [/^(?:tassen?|ta)$/i, 'Tasse'],
   [/^(?:msp|messerspitzen?)$/i, 'Messerspitze'],
   [/^zweige?$/i, 'Zweig'],
+  [/^stiele?$/i, 'Stiel'],
 ];
 const PLURALS: Record<string, string> = {
   Packung: 'Packungen',
@@ -43,6 +44,7 @@ const PLURALS: Record<string, string> = {
   Tasse: 'Tassen',
   Messerspitze: 'Messerspitzen',
   Zweig: 'Zweige',
+  Stiel: 'Stiele',
 };
 const FRACTIONS: Record<string, number> = {
   '½': 0.5,
@@ -120,6 +122,7 @@ const SYNONYMS: Record<string, string> = {
   mohr: 'karott',
   mohrrub: 'karott',
   porr: 'lauch',
+  paprikaschot: 'paprika',
 };
 /** Compound words that end like another food but cannot replace it. */
 const DIFFERENT = new Set(
