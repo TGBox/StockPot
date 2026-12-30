@@ -94,9 +94,9 @@ const isOpened = (value) => value === void 0 || isRow(value) && isIsoDate(value.
 const isScan = (value) => value === void 0 || isRow(value) && isText$1(value.barcode) && typeof value.amount === "number" && UNITS.some((unit) => unit === value.unit);
 const CHECKS = {
   food: (row) => isText$1(row.name) && typeof row.amount === "number" && UNITS.some((unit) => unit === row.unit) && PLACES.some((place) => place === row.place) && isIsoDate(row.bestBefore) && typeof row.estimated === "boolean" && (row.outcome === void 0 || row.outcome === "used" || row.outcome === "wasted") && isOpened(row.opened) && isScan(row.scan) && isDeletable(row),
-  recipes: (row) => isText$1(row.name) && typeof row.minutes === "number" && typeof row.portions === "number" && isText$1(row.steps) && Array.isArray(row.ingredients) && row.ingredients.every((entry) => isRow(entry) && isIngredient(entry)) && isDeletable(row),
+  recipes: (row) => isText$1(row.name) && typeof row.minutes === "number" && typeof row.portions === "number" && isText$1(row.steps) && Array.isArray(row.ingredients) && row.ingredients.every((entry) => isRow(entry) && isIngredient(entry)) && isOptional(row.source, "string") && isDeletable(row),
   plan: (row) => isIsoDate(row.id) && (row.recipeId === null || isText$1(row.recipeId)) && (row.cooked === void 0 || row.cooked === true),
-  shopping: (row) => isIngredient(row) && typeof row.checked === "boolean" && isOptional(row.source, "string") && isDeletable(row)
+  shopping: (row) => isIngredient(row) && typeof row.checked === "boolean" && isOptional(row.source, "string") && (row.staple === void 0 || row.staple === true) && isDeletable(row)
 };
 function isRow(value) {
   return typeof value === "object" && value !== null;
