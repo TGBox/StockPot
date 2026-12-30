@@ -52,6 +52,23 @@ describe('mergeKitchens', () => {
   });
 });
 
+it('keeps staples forever, although they are marked as removed', () => {
+  const staple = {
+    id: 's',
+    name: 'Milch',
+    checked: false,
+    deleted: true as const,
+    updatedAt: '2025-01-01T00:00:00.000Z',
+  };
+  const ours = kitchen({
+    shopping: [
+      { ...staple, staple: true },
+      { ...staple, id: 'gone' },
+    ],
+  });
+  expect(mergeKitchens(ours, kitchen()).shopping.map(({ id }) => id)).toEqual(['s']);
+});
+
 describe('syncKitchen', () => {
   let github: ReturnType<typeof createFakeGithub>;
   const file = () => createGithubFile({ repo: 'me/data', token: 'github_pat_ok' });

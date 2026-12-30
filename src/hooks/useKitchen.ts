@@ -10,6 +10,8 @@ import {
   type ShoppingGaps,
   type ShoppingItem,
 } from '../domain/shopping';
+import { findStaple, isStaple, restock, toStaple, type Staple } from '../domain/staples';
+import type { Ingredient } from '../domain/ingredients';
 import type { Kitchen, KitchenStore, Table } from '../storage/kitchenStore';
 
 /** Changed and new rows; the time of the change is added when they are stored. */
@@ -65,10 +67,28 @@ export function useKitchen(store: KitchenStore) {
     [store],
   );
 
+  /** Adds what the changes mean for the shopping list, because of food that should always be there. */
+  function withRestock(changes: Changes, { food, shopping }: Kitchen, text?: string) {
+    const after = {
+      food: merge(food, (changes.food ?? []) as FoodItem[]),
+      shopping: merge(shopping, (changes.shopping ?? []) as ShoppingItem[]),
+    };
+    const { entries, added } = restock({ food, shopping }, after);
+    if (!entries.length) return { changes, text };
+    const listed = `Neu auf der Einkaufsliste: ${added.join(', ')}`;
+    return {
+      changes: { ...changes, shopping: merge((changes.shopping ?? []) as ShoppingItem[], entries) },
+      text: added.length ? (text ? `${text}. ${listed}` : listed) : text,
+    };
+  }
+
   /** Stores changed and new rows of any tables in one go. With a text, it can be undone. */
-  function commit(changes: Changes, text?: string) {
+  function commit(wanted: Changes, message?: string, isUndo = false) {
     // Read again, because a sync or another tab may have stored something since the last render.
     const current = store.load();
+    const { changes, text } = isUndo
+      ? { changes: wanted, text: message }
+      : withRestock(wanted, current, message);
     const before: Before = [];
     const tables: Partial<Record<Table, Row[]>> = {};
     for (const table of Object.keys(changes) as Table[]) {
@@ -102,10 +122,15 @@ export function useKitchen(store: KitchenStore) {
         row ??
         (table === 'plan'
           ? { id, recipeId: null }
-          : { ...(current[table] as Row[]).find((other) => other.id === id), id, deleted: true });
+          : {
+              ...(current[table] as Row[]).find((other) => other.id === id),
+              id,
+              deleted: true,
+              staple: undefined,
+            });
       (changes[table] ??= []).push(undone);
     }
-    commit(changes as Changes);
+    commit(changes as Changes, undefined, true);
   }
 
   const removed = (item: ShoppingItem): ShoppingItem => ({ ...item, deleted: true });
@@ -223,6 +248,21 @@ export function useKitchen(store: KitchenStore) {
   const removeShopping = (items: ShoppingItem[], text: string) =>
     commit({ shopping: items.map(removed) }, text);
 
+  /** Saving food that is a staple already changes how much of it should be there. */
+  function saveStaple(ingredient: Ingredient) {
+    const known = findStaple(kitchen.shopping.filter(isStaple), ingredient.name);
+    return commit(
+      { shopping: [{ ...withId(toStaple(ingredient)), ...(known && { id: known.id }) }] },
+      `${ingredient.name} gehört zum Grundvorrat`,
+    );
+  }
+
+  const removeStaple = (staple: Staple) =>
+    commit(
+      { shopping: [{ ...staple, staple: undefined }] },
+      `${staple.name} gehört nicht mehr zum Grundvorrat`,
+    );
+
   return {
     ...kitchen,
     revision,
@@ -245,5 +285,7 @@ export function useKitchen(store: KitchenStore) {
     shopFor,
     checkShopping,
     removeShopping,
+    saveStaple,
+    removeStaple,
   };
 }

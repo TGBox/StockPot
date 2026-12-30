@@ -5,6 +5,7 @@ import { Icon } from './Icon';
 
 interface Props {
   shopping: ShoppingItem[];
+  onStaples: () => void;
   onAdd: (draft: ShoppingDraft) => boolean;
   onCheck: (item: ShoppingItem, checked: boolean) => void;
   onRemove: (item: ShoppingItem) => void;
@@ -12,7 +13,7 @@ interface Props {
   onStockUp: (items: ShoppingItem[]) => void;
 }
 
-export function ShoppingPage({ shopping, onAdd, onCheck, onRemove, onStockUp }: Props) {
+export function ShoppingPage({ shopping, onStaples, onAdd, onCheck, onRemove, onStockUp }: Props) {
   const [text, setText] = useState('');
   const checked = shopping.filter((item) => item.checked);
 
@@ -24,7 +25,12 @@ export function ShoppingPage({ shopping, onAdd, onCheck, onRemove, onStockUp }: 
 
   return (
     <div className="content shopping">
-      <h1>Einkaufsliste</h1>
+      <div className="page-head">
+        <h1>Einkaufsliste</h1>
+        <button type="button" className="chip" onClick={onStaples}>
+          Grundvorrat
+        </button>
+      </div>
       <form className="add-line" onSubmit={submit}>
         <input
           aria-label="Neuer Eintrag"
@@ -39,7 +45,10 @@ export function ShoppingPage({ shopping, onAdd, onCheck, onRemove, onStockUp }: 
         </button>
       </form>
       {shopping.length === 0 ? (
-        <p>Die Liste ist leer. Fehlende Zutaten kommen auch über ein Rezept dazu.</p>
+        <p>
+          Die Liste ist leer. Fehlende Zutaten kommen auch über ein Rezept dazu, und was du immer da
+          haben willst, über den Grundvorrat.
+        </p>
       ) : (
         <ul className="shopping-list">
           {shopping.map((item) => {

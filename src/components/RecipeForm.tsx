@@ -4,18 +4,23 @@ import type { Recipe, RecipeDraft } from '../domain/recipes';
 
 interface Props {
   recipe?: Recipe;
+  /** What to start a new recipe with. */
+  draft?: RecipeDraft;
+  /** Shown above a new recipe. */
+  intro?: string;
   /** Returns false when the recipe could not be stored. */
   onSave: (draft: RecipeDraft) => boolean;
 }
 
-export function RecipeForm({ recipe, onSave }: Props) {
-  const [name, setName] = useState(recipe?.name ?? '');
+export function RecipeForm({ recipe, draft: imported, intro, onSave }: Props) {
+  const start = recipe ?? imported;
+  const [name, setName] = useState(start?.name ?? '');
   const [ingredients, setIngredients] = useState(
-    recipe?.ingredients.map(formatIngredient).join('\n') ?? '',
+    start?.ingredients.map(formatIngredient).join('\n') ?? '',
   );
-  const [steps, setSteps] = useState(recipe?.steps ?? '');
-  const [minutes, setMinutes] = useState(String(recipe?.minutes ?? 30));
-  const [portions, setPortions] = useState(String(recipe?.portions ?? 2));
+  const [steps, setSteps] = useState(start?.steps ?? '');
+  const [minutes, setMinutes] = useState(String(start?.minutes ?? 30));
+  const [portions, setPortions] = useState(String(start?.portions ?? 2));
   const [error, setError] = useState('');
 
   function submit(event: FormEvent) {
@@ -31,6 +36,7 @@ export function RecipeForm({ recipe, onSave }: Props) {
       steps: steps.trim(),
       minutes: Number(minutes),
       portions: Number(portions),
+      ...(start?.source && { source: start.source }),
     };
     if (!onSave(draft)) {
       setError(
@@ -41,10 +47,11 @@ export function RecipeForm({ recipe, onSave }: Props) {
 
   return (
     <form className="food-form" onSubmit={submit} noValidate>
+      {intro && <p className="wide">{intro}</p>}
       <label className="wide">
         Name
         <input
-          autoFocus={!recipe}
+          autoFocus={!start}
           autoComplete="off"
           placeholder="Zum Beispiel Linsensuppe"
           value={name}
@@ -54,7 +61,7 @@ export function RecipeForm({ recipe, onSave }: Props) {
       <label className="wide">
         Zutaten, eine pro Zeile
         <textarea
-          rows={6}
+          rows={start ? 10 : 6}
           placeholder={'200 g Rote Linsen\n2 Karotten\nSalz'}
           value={ingredients}
           onChange={(event) => setIngredients(event.target.value)}
