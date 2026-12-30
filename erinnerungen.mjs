@@ -22,6 +22,7 @@ const PLACE_LABELS = {
   fridge: "Kühlschrank",
   pantry: "Vorratsschrank"
 };
+const STORAGE_LABELS = { ...PLACE_LABELS, freezer: "Gefrierfach" };
 const UNITS = [
   "Stück",
   "Packung",
@@ -34,6 +35,7 @@ const UNITS = [
   "ml",
   "l"
 ];
+const storageOf = ({ place, frozen }) => frozen ? "freezer" : place;
 function shortDaysLabel(daysLeft) {
   if (daysLeft < 0) return "vorbei";
   if (daysLeft === 0) return "heute";
@@ -45,8 +47,9 @@ const PLURALS = {
   Flasche: "Flaschen",
   Glas: "Gläser"
 };
-function formatAmount({ amount, unit }) {
+function formatAmount({ amount, unit, leftover }) {
   const number = amount.toLocaleString("de-DE", { maximumFractionDigits: 2 });
+  if (leftover && unit === "Stück") return `${number} ${amount > 1 ? "Portionen" : "Portion"}`;
   return `${number} ${amount > 1 ? PLURALS[unit] ?? unit : unit}`;
 }
 function inStock(items) {
@@ -73,7 +76,7 @@ function reminderFor(food, today, leadDays) {
     return {
       title: `${item.name} läuft ${when} ab`,
       body: [
-        `${formatAmount(item)} im ${PLACE_LABELS[item.place]}${item.opened ? ", geöffnet" : ""}`,
+        `${formatAmount(item)} im ${STORAGE_LABELS[storageOf(item)]}${item.opened ? ", geöffnet" : ""}`,
         ...lines
       ].join("\n")
     };
@@ -90,10 +93,14 @@ const isText$1 = (value) => typeof value === "string";
 const isOptional = (value, type) => value === void 0 || typeof value === type;
 const isIngredient = (value) => isText$1(value.name) && isOptional(value.amount, "number") && isOptional(value.unit, "string");
 const isDeletable = (value) => value.deleted === void 0 || value.deleted === true;
-const isOpened = (value) => value === void 0 || isRow(value) && isIsoDate(value.on) && isRow(value.sealed) && isIsoDate(value.sealed.bestBefore) && typeof value.sealed.estimated === "boolean" && PLACES.some((place) => place === value.sealed.place);
+const isEarlier = (value) => isRow(value) && isIsoDate(value.bestBefore) && typeof value.estimated === "boolean" && PLACES.some((place) => place === value.place);
+const isOpened = (value) => value === void 0 || isRow(value) && isIsoDate(value.on) && isEarlier(value.sealed);
+const isFrozen = (value) => value === void 0 || isRow(value) && isIsoDate(value.on) && (value.before === void 0 || isEarlier(value.before) && isOpened(value.before.opened));
+const isFlag = (value) => value === void 0 || value === true;
+const isPrice = (value) => value === void 0 || isRow(value) && typeof value.each === "number" && UNITS.some((unit) => unit === value.unit);
 const isScan = (value) => value === void 0 || isRow(value) && isText$1(value.barcode) && typeof value.amount === "number" && UNITS.some((unit) => unit === value.unit);
 const CHECKS = {
-  food: (row) => isText$1(row.name) && typeof row.amount === "number" && UNITS.some((unit) => unit === row.unit) && PLACES.some((place) => place === row.place) && isIsoDate(row.bestBefore) && typeof row.estimated === "boolean" && (row.outcome === void 0 || row.outcome === "used" || row.outcome === "wasted") && isOpened(row.opened) && isScan(row.scan) && isDeletable(row),
+  food: (row) => isText$1(row.name) && typeof row.amount === "number" && UNITS.some((unit) => unit === row.unit) && PLACES.some((place) => place === row.place) && isIsoDate(row.bestBefore) && typeof row.estimated === "boolean" && (row.outcome === void 0 || row.outcome === "used" || row.outcome === "wasted") && isOpened(row.opened) && isFrozen(row.frozen) && isFlag(row.thawed) && isFlag(row.leftover) && isPrice(row.price) && isScan(row.scan) && isDeletable(row),
   recipes: (row) => isText$1(row.name) && typeof row.minutes === "number" && typeof row.portions === "number" && isText$1(row.steps) && Array.isArray(row.ingredients) && row.ingredients.every((entry) => isRow(entry) && isIngredient(entry)) && isOptional(row.source, "string") && isDeletable(row),
   plan: (row) => isIsoDate(row.id) && (row.recipeId === null || isText$1(row.recipeId)) && (row.cooked === void 0 || row.cooked === true),
   shopping: (row) => isIngredient(row) && typeof row.checked === "boolean" && isOptional(row.source, "string") && (row.staple === void 0 || row.staple === true) && isDeletable(row)
