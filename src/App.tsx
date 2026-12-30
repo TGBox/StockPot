@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AddChoice } from './components/AddChoice';
 import { AppearancePicker } from './components/AppearancePicker';
+import { BarcodeScan } from './components/BarcodeScan';
 import { CookForm } from './components/CookForm';
 import { Dialog } from './components/Dialog';
 import { FoodForm } from './components/FoodForm';
@@ -16,6 +17,8 @@ import { StockPage } from './components/StockPage';
 import { SyncPanel, syncSummary } from './components/SyncPanel';
 import { Toast } from './components/Toast';
 import { TodayPage } from './components/TodayPage';
+import { WastePanel } from './components/WastePanel';
+import type { Product } from './barcode/findProduct';
 import type { IsoDate } from './domain/dates';
 import { inStock, type FoodDraft, type FoodItem } from './domain/food';
 import {
@@ -36,6 +39,9 @@ import type { KitchenStore } from './storage/kitchenStore';
 type OpenDialog =
   | { kind: 'add' }
   | { kind: 'receipt'; photo: File }
+  | { kind: 'barcode' }
+  | { kind: 'product'; product: Product }
+  | { kind: 'waste' }
   | { kind: 'bought'; entries: ShoppingItem[] }
   | { kind: 'food'; item?: FoodItem }
   | { kind: 'recipe'; id: string }
@@ -48,6 +54,15 @@ type OpenDialog =
 
 const BOUGHT_INTRO =
   'Die Haltbarkeit ist geschätzt. Schau kurz drüber, bevor du alles in den Vorrat übernimmst.';
+
+const PRODUCT_INTROS: Record<Product['source'], string> = {
+  stock: 'Das hattest du schon einmal. Trag am besten das Datum von der Packung ein.',
+  database: 'Gefunden! Trag am besten noch das Datum von der Packung ein.',
+  unknown:
+    'Dieses Produkt steht nicht in der Datenbank. Gib den Namen ein, dann erkennt StockPot es beim nächsten Mal.',
+  offline:
+    'Die Produktdatenbank ist gerade nicht erreichbar. Gib den Namen ein, dann erkennt StockPot das Produkt beim nächsten Mal.',
+};
 
 export default function App({ store }: { store: KitchenStore }) {
   const [page, setPage] = useState<Page>('today');
@@ -136,9 +151,16 @@ export default function App({ store }: { store: KitchenStore }) {
             onRecipe={openRecipe}
             onNavigate={setPage}
             onFinish={kitchen.finishFood}
+            onOpen={(item) => kitchen.openFood(item, today)}
           />
         )}
-        {page === 'stock' && <StockPage {...pageProps} onStep={kitchen.stepFood} />}
+        {page === 'stock' && (
+          <StockPage
+            {...pageProps}
+            onStep={kitchen.stepFood}
+            onWaste={() => setDialog({ kind: 'waste' })}
+          />
+        )}
         {page === 'recipes' && (
           <RecipesPage
             today={today}
@@ -168,6 +190,7 @@ export default function App({ store }: { store: KitchenStore }) {
       {dialog?.kind === 'add' && (
         <Dialog title="Lebensmittel eintragen" onClose={close}>
           <AddChoice
+            onBarcode={() => setDialog({ kind: 'barcode' })}
             onPhoto={(photo) => setDialog({ kind: 'receipt', photo })}
             onManual={() => setDialog({ kind: 'food' })}
           />
@@ -183,6 +206,34 @@ export default function App({ store }: { store: KitchenStore }) {
             onManual={() => setDialog({ kind: 'food' })}
             onSave={(drafts) => closeIf(kitchen.stockUp(drafts))}
           />
+        </Dialog>
+      )}
+      {dialog?.kind === 'barcode' && (
+        <Dialog title="Barcode scannen" onClose={close}>
+          <BarcodeScan
+            food={kitchen.food}
+            today={today}
+            onProduct={(product) => setDialog({ kind: 'product', product })}
+          />
+        </Dialog>
+      )}
+      {dialog?.kind === 'product' && (
+        <Dialog title="Lebensmittel eintragen" onClose={close}>
+          <FoodForm
+            draft={dialog.product.draft}
+            intro={PRODUCT_INTROS[dialog.product.source]}
+            today={today}
+            onSave={(draft) => {
+              const { amount, unit } = draft;
+              const scan = { barcode: dialog.product.barcode, amount, unit };
+              return closeIf(kitchen.stockUp([{ ...draft, scan }]));
+            }}
+          />
+        </Dialog>
+      )}
+      {dialog?.kind === 'waste' && (
+        <Dialog title="Wegwerf-Statistik" onClose={close}>
+          <WastePanel food={kitchen.food} today={today} />
         </Dialog>
       )}
       {dialog?.kind === 'bought' && (
@@ -206,6 +257,10 @@ export default function App({ store }: { store: KitchenStore }) {
             onSave={(draft) => closeIf(kitchen.saveFood(draft, dialog.item?.id))}
             onFinish={(outcome) => {
               if (dialog.item) kitchen.finishFood(dialog.item, outcome);
+              close();
+            }}
+            onOpen={() => {
+              if (dialog.item) kitchen.openFood(dialog.item, today);
               close();
             }}
           />

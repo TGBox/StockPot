@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { applyUsage, type Usage } from '../domain/cooking';
 import type { IsoDate } from '../domain/dates';
 import { stepAmount, type FoodDraft, type FoodItem, type Outcome } from '../domain/food';
+import { openedText, openOne } from '../domain/opening';
 import { SAMPLE_RECIPES, type Recipe, type RecipeDraft, type PlannedMeal } from '../domain/recipes';
 import {
   boughtFrom,
@@ -145,6 +146,15 @@ export function useKitchen(store: KitchenStore) {
     return commit({ food: [{ ...item, outcome }] }, `${item.name} ${verb}`);
   }
 
+  /** Opens one package; others of the same entry stay closed. */
+  function openFood(item: FoodItem, today: IsoDate) {
+    const { opened, rest } = openOne(item, today);
+    return commit(
+      { food: rest ? [rest, withId(opened)] : [opened] },
+      openedText(item, opened, today),
+    );
+  }
+
   function stepFood(item: FoodItem, direction: 1 | -1) {
     const amount = stepAmount(item, direction);
     if (amount === 0) finishFood(item, 'used');
@@ -223,6 +233,7 @@ export function useKitchen(store: KitchenStore) {
     saveFood,
     stockUp,
     finishFood,
+    openFood,
     stepFood,
     addRecipe,
     addSamples,

@@ -23,6 +23,20 @@ export type Unit = (typeof UNITS)[number];
 
 export type Outcome = 'used' | 'wasted';
 
+/** Set while a package is open. Older versions of the app keep it without knowing it. */
+export interface Opened {
+  on: IsoDate;
+  /** What applied before, for the case that the food was not opened after all. */
+  sealed: Pick<FoodDraft, 'bestBefore' | 'estimated' | 'place'>;
+}
+
+/** What a barcode stood for when the food was added, to recognise the product next time. */
+export interface Scan {
+  barcode: string;
+  amount: number;
+  unit: Unit;
+}
+
 export interface FoodDraft {
   name: string;
   amount: number;
@@ -31,6 +45,9 @@ export interface FoodDraft {
   bestBefore: IsoDate;
   /** True while the date is a guess and not read from the package. */
   estimated: boolean;
+  /** `bestBefore` already takes this into account, so nothing else has to look here. */
+  opened?: Opened;
+  scan?: Scan;
 }
 
 export interface FoodItem extends FoodDraft {
@@ -74,7 +91,8 @@ export function expiryLabel(item: FoodDraft, today: IsoDate): string {
   else if (days === 1) label = 'noch 1 Tag';
   else if (days < 60) label = `noch ${days} Tage`;
   else label = `bis ${formatDate(item.bestBefore, { month: 'long', year: 'numeric' })}`;
-  return item.estimated ? `${label}, geschätzt` : label;
+  if (item.estimated) label += ', geschätzt';
+  return item.opened ? `${label}, geöffnet` : label;
 }
 
 const PLURALS: Partial<Record<Unit, string>> = {

@@ -38,6 +38,21 @@ const isIngredient = (value: Fields) =>
   isText(value.name) && isOptional(value.amount, 'number') && isOptional(value.unit, 'string');
 const isDeletable = (value: Fields) => value.deleted === undefined || value.deleted === true;
 
+const isOpened = (value: unknown) =>
+  value === undefined ||
+  (isRow(value) &&
+    isIsoDate(value.on) &&
+    isRow(value.sealed) &&
+    isIsoDate(value.sealed.bestBefore) &&
+    typeof value.sealed.estimated === 'boolean' &&
+    PLACES.some((place) => place === (value.sealed as Fields).place));
+const isScan = (value: unknown) =>
+  value === undefined ||
+  (isRow(value) &&
+    isText(value.barcode) &&
+    typeof value.amount === 'number' &&
+    UNITS.some((unit) => unit === value.unit));
+
 const CHECKS: Record<Table, (row: Fields) => boolean> = {
   food: (row) =>
     isText(row.name) &&
@@ -47,6 +62,8 @@ const CHECKS: Record<Table, (row: Fields) => boolean> = {
     isIsoDate(row.bestBefore) &&
     typeof row.estimated === 'boolean' &&
     (row.outcome === undefined || row.outcome === 'used' || row.outcome === 'wasted') &&
+    isOpened(row.opened) &&
+    isScan(row.scan) &&
     isDeletable(row),
   recipes: (row) =>
     isText(row.name) &&

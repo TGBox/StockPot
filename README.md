@@ -44,6 +44,13 @@ Veröffentlicht wird der Branch `gh-pages` unter <https://tgbox.github.io/StockP
 - **Kassenzettel:** fotografieren, erkannte Lebensmittel prüfen und gesammelt übernehmen. Die
   Texterkennung (Tesseract) läuft auf dem Gerät, das Foto wird nicht hochgeladen. Beim ersten Zettel
   werden dafür einmalig etwa 5 MB geladen.
+- **Geöffnet:** ein Tipp verkürzt die Haltbarkeit passend zum Lebensmittel, zum Beispiel bei Milch auf
+  drei Tage. Bei mehreren Packungen wird nur eine geöffnet. Die Tage sind vorsichtige Richtwerte
+  (`src/domain/opening.ts`), die Angabe auf der Packung geht vor.
+- **Barcode:** einzelne Produkte mit der Kamera, einem Foto oder der Nummer eintragen. Gelesen wird auf
+  dem Gerät, nur die Nummer geht an [Open Food Facts](https://de.openfoodfacts.org) (Daten unter ODbL).
+  Unbekannte Produkte merkt sich StockPot unter dem eingegebenen Namen.
+- **Wegwerf-Statistik:** zeigt im Vorrat, welcher Anteil weggeworfen wurde und was am häufigsten.
 - **Rezepte:** speichern, mit dem Vorrat abgleichen und für die nächsten sieben Tage einplanen. „Heute“
   schlägt Rezepte vor, die bald ablaufende Lebensmittel verbrauchen.
 - **Gekocht:** Verbrauchtes und weggeworfene Reste in einem Schritt aus dem Vorrat austragen.
@@ -89,6 +96,7 @@ täglichen Lauf verzögern und bei hoher Last ausfallen lassen.
 ```
 StockPot/
 ├── src/
+│   ├── barcode/      Barcode lesen und Produkt nachschlagen
 │   ├── components/   Oberfläche
 │   ├── domain/       Regeln für Lebensmittel und Datum, ohne React
 │   ├── hooks/        Zustand der App
