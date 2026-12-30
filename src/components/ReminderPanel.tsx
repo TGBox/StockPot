@@ -76,8 +76,8 @@ export function ReminderPanel({
   return (
     <>
       <p>
-        StockPot meldet sich morgens gegen 8 Uhr, wenn etwas bald abläuft, auch bei
-        geschlossener App. An Tagen ohne Ablaufendes bleibt es still.
+        StockPot meldet sich morgens gegen 8 Uhr, wenn etwas bald abläuft, auch bei geschlossener
+        App. An Tagen ohne Ablaufendes bleibt es still.
       </p>
       {problem && (
         <p className="error" role="alert">
